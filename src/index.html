@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline';" />
+  <title>Bubble Analyzer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- ── Bubble Analyzer — módulos JS ─────────────────────────────────────
+       Orden de carga: constantes → motor → filtros → UI → tabs
+       Cada tab tiene su propio archivo — edita solo el que necesites.
+  ──────────────────────────────────────────────────────────────────────── -->
+  <script src="00_init.js"></script>           <!-- State global, getRiskOverride, effectiveRisks, recalcHealthScores -->
+  <script src="01_constants.js"></script>      <!-- Constantes, config, BUBBLE_RECS -->
+  <script src="02_analyzer.js"></script>       <!-- analyze(), analyzeContainer(), Risk Engine -->
+  <script src="03_filters_export.js"></script> <!-- Sort/filter, export helpers, Audit Report -->
+  <script src="04_ui_core.js"></script>        <!-- Toast, Icons, Helpers, Welcome, App Shell -->
+  <script src="05_tab_overview.js"></script>   <!-- renderOverview() -->
+  <script src="06_tab_pages.js"></script>      <!-- renderPages(), bindPagesEvents() -->
+  <script src="07_tab_reusables.js"></script>  <!-- renderReusables(), bindReusablesEvents() -->
+  <script src="08b_db_helpers.js"></script>    <!-- filteredTables(), resolveTargetTable(), extractRelations(), SQL/Mermaid/Markdown -->
+  <script src="08c_db_copy_actions.js"></script> <!-- copyAllERD_SQL(), copyTableFields(), format pickers -->
+  <script src="08a_db_render.js"></script>     <!-- renderDatabase(), bindDatabaseEvents(), dbRows() -->
+  <script src="08d_db_erd_visual.js"></script> <!-- renderERDModal(), exportERD_HTML(), exportERD_DrawIO() -->
+  <script src="09_tab_privacy.js"></script>    <!-- renderPrivacy(), bindPrivacyEvents() -->
+  <script src="10_tab_plugins.js"></script>    <!-- renderPlugins() -->
+  <script src="11_tab_apis.js"></script>       <!-- renderAPIs(), copyConnectorList() -->
+  <script src="12_tab_risks.js"></script>      <!-- renderRisks(), bindRisksEvents() -->
+  <script src="13_tab_heatmap.js"></script>    <!-- renderHeatmap(), renderPagination(), Init -->
+  <script src="14_tab_backend_wf.js"></script>    <!-- renderHeatmap(), renderPagination(), Init -->
+  <script src="15_tab_project_settings.js"></script>
+</body>
+</html>

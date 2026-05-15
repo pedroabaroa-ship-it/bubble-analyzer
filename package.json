@@ -1,0 +1,59 @@
+{
+  "name": "bubble-analyzer",
+  "version": "3.0.1",
+  "description": "Analizador de apps Bubble.io — desktop app",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win --publish always",
+    "build:linux": "electron-builder --linux"
+  },
+  "build": {
+    "appId": "com.bubbleanalyzer.app",
+    "productName": "Bubble Analyzer",
+    "directories": { "output": "dist" },
+    "files": ["main.js","preload.js","src/**/*","assets/**/*"],
+    "publish": {
+      "provider": "github",
+      "owner": "pedroabaroa-ship-it",
+      "repo": "bubble-analyzer"
+    },
+    "extraFiles": [
+      {
+        "from": "node_modules/electron/dist/ffmpeg.dll",
+        "to": "ffmpeg.dll"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "icon": "assets/icon.png",
+      "target": [{ "target": "dmg", "arch": ["x64","arm64"] }],
+      "darkModeSupport": true
+    },
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Bubble Analyzer"
+    },
+    "linux": {
+      "target": [{ "target": "AppImage", "arch": ["x64"] }],
+      "desktop": {
+        "Name": "Bubble Analyzer",
+        "Comment": "Auditoría de apps Bubble.io",
+        "Categories": "Development;"
+      }
+    }
+  },
+  "devDependencies": {
+    "electron": "^29.0.0",
+    "electron-builder": "^24.0.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.1.0"
+  }
+}

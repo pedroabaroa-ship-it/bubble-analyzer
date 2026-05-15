@@ -1,0 +1,3162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bubble.io — Guía de Arquitectura y Mejores Prácticas</title>
+<style>
+/* ============================================================
+   TOKENS & RESET
+   ============================================================ */
+:root {
+  --bg: #0d0f12;
+  --bg-panel: #13161b;
+  --bg-card: #1a1e25;
+  --bg-hover: #1f242e;
+  --border: #242830;
+  --border-light: #2e3440;
+  --accent: #4f8ef7;
+  --accent-dim: #2a4a8a;
+  --accent-glow: rgba(79,142,247,0.12);
+  --green: #34d399;
+  --green-bg: rgba(52,211,153,0.08);
+  --green-border: rgba(52,211,153,0.25);
+  --red: #f87171;
+  --red-bg: rgba(248,113,113,0.08);
+  --red-border: rgba(248,113,113,0.25);
+  --amber: #fbbf24;
+  --amber-bg: rgba(251,191,36,0.08);
+  --amber-border: rgba(251,191,36,0.25);
+  --blue: #60a5fa;
+  --blue-bg: rgba(96,165,250,0.08);
+  --teal: #2dd4bf;
+  --teal-bg: rgba(45,212,191,0.08);
+  --purple: #a78bfa;
+  --purple-bg: rgba(167,139,250,0.08);
+  --text-primary: #e8eaf0;
+  --text-secondary: #8b92a5;
+  --text-muted: #535970;
+  --sidebar-w: 260px;
+  --header-h: 56px;
+  --font-display: 'Georgia', 'Times New Roman', serif;
+  --font-body: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Courier New', monospace;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 99px;
+  --shadow: 0 2px 8px rgba(0,0,0,0.4);
+  --transition: 0.18s ease;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.layout { display: flex; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar {
+  width: var(--sidebar-w);
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  overflow-y: auto;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-track { background: transparent; }
+.sidebar::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 2px; }
+
+.sidebar-logo {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.sidebar-logo .logo-tag {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.sidebar-logo h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: normal;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.sidebar-search {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.sidebar-search input {
+  width: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  outline: none;
+  transition: border-color var(--transition);
+}
+.sidebar-search input::placeholder { color: var(--text-muted); }
+.sidebar-search input:focus { border-color: var(--accent-dim); }
+
+.nav-group { padding: 12px 0 4px; }
+.nav-group-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0 20px 6px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 20px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: all var(--transition);
+  text-decoration: none;
+}
+.nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+.nav-item.active {
+  background: var(--accent-glow);
+  color: var(--accent);
+  border-left-color: var(--accent);
+  font-weight: 500;
+}
+.nav-item .nav-icon { width: 14px; text-align: center; font-size: 13px; flex-shrink: 0; }
+.nav-badge {
+  margin-left: auto;
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+}
+.badge-new { background: var(--accent-dim); color: var(--accent); }
+.badge-warn { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+.badge-crit { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+
+/* Main */
+.main {
+  margin-left: var(--sidebar-w);
+  flex: 1;
+  min-width: 0;
+}
+
+/* Top bar */
+.topbar {
+  position: sticky;
+  top: 0;
+  background: rgba(13,15,18,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 40px;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 50;
+}
+.topbar-breadcrumb { font-size: 13px; color: var(--text-secondary); }
+.topbar-breadcrumb span { color: var(--text-primary); }
+.topbar-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.topbar-tag {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+/* Content */
+.content { padding: 48px 40px 80px; max-width: 900px; }
+
+/* ============================================================
+   TYPOGRAPHY & SECTION HEADERS
+   ============================================================ */
+.page-hero {
+  margin-bottom: 48px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid var(--border);
+}
+.page-hero .pre-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.page-hero h1 {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: normal;
+  color: var(--text-primary);
+  line-height: 1.2;
+  margin-bottom: 14px;
+}
+.page-hero .hero-desc {
+  font-size: 15px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  max-width: 620px;
+}
+.hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.chip {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
+}
+
+.section-block { margin-bottom: 56px; scroll-margin-top: 80px; }
+
+.section-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.section-number {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  padding-top: 3px;
+  flex-shrink: 0;
+  min-width: 28px;
+}
+.section-header-text h2 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: normal;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+.section-header-text p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+/* ============================================================
+   PHASE STEPS
+   ============================================================ */
+.phase-steps { display: flex; flex-direction: column; gap: 16px; }
+
+.phase-step {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: border-color var(--transition);
+}
+.phase-step:hover { border-color: var(--border-light); }
+
+.phase-step-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  cursor: pointer;
+  user-select: none;
+}
+.phase-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+}
+.num-blue { background: var(--blue-bg); color: var(--blue); border: 1px solid rgba(96,165,250,0.3); }
+.num-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+.num-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+.num-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+.num-purple { background: var(--purple-bg); color: var(--purple); border: 1px solid rgba(167,139,250,0.3); }
+.num-teal { background: var(--teal-bg); color: var(--teal); border: 1px solid rgba(45,212,191,0.3); }
+
+.phase-step-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.phase-step-subtitle {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 1px;
+  font-weight: 400;
+}
+.phase-step-toggle {
+  color: var(--text-muted);
+  font-size: 16px;
+  transition: transform var(--transition);
+  flex-shrink: 0;
+}
+.phase-step.open .phase-step-toggle { transform: rotate(45deg); }
+
+.phase-step-body {
+  display: none;
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--border);
+}
+.phase-step.open .phase-step-body { display: block; }
+
+/* ============================================================
+   GOOD / BAD CARDS
+   ============================================================ */
+.gb-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+@media (max-width: 700px) { .gb-grid { grid-template-columns: 1fr; } }
+
+.gb-card {
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  border: 1px solid;
+}
+.gb-card.good { background: var(--green-bg); border-color: var(--green-border); }
+.gb-card.bad { background: var(--red-bg); border-color: var(--red-border); }
+.gb-card.warn { background: var(--amber-bg); border-color: var(--amber-border); }
+.gb-card.info { background: var(--blue-bg); border-color: rgba(96,165,250,0.25); }
+.gb-card.note { background: var(--purple-bg); border-color: rgba(167,139,250,0.25); }
+.gb-card.limit { background: var(--teal-bg); border-color: rgba(45,212,191,0.25); }
+
+.gb-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.good .gb-label { color: var(--green); }
+.bad .gb-label { color: var(--red); }
+.warn .gb-label { color: var(--amber); }
+.info .gb-label { color: var(--blue); }
+.note .gb-label { color: var(--purple); }
+.limit .gb-label { color: var(--teal); }
+
+.gb-list { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+.gb-list li {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  padding-left: 16px;
+  position: relative;
+}
+.gb-list li::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-weight: 700;
+  font-size: 11px;
+}
+.good .gb-list li::before { content: '✓'; color: var(--green); }
+.bad .gb-list li::before { content: '✗'; color: var(--red); }
+.warn .gb-list li::before { content: '⚠'; color: var(--amber); }
+.info .gb-list li::before { content: '→'; color: var(--blue); }
+.note .gb-list li::before { content: '◆'; color: var(--purple); }
+.limit .gb-list li::before { content: '⊘'; color: var(--teal); }
+
+/* ============================================================
+   CALLOUT BOXES
+   ============================================================ */
+.callout {
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin: 14px 0;
+  border-left: 3px solid;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.callout strong { font-weight: 600; display: block; margin-bottom: 4px; }
+.callout.gold { background: var(--amber-bg); border-color: var(--amber); }
+.callout.gold strong { color: var(--amber); }
+.callout.danger { background: var(--red-bg); border-color: var(--red); }
+.callout.danger strong { color: var(--red); }
+.callout.info { background: var(--blue-bg); border-color: var(--blue); }
+.callout.info strong { color: var(--blue); }
+.callout.success { background: var(--green-bg); border-color: var(--green); }
+.callout.success strong { color: var(--green); }
+.callout.limit { background: var(--teal-bg); border-color: var(--teal); }
+.callout.limit strong { color: var(--teal); }
+.callout.purple { background: var(--purple-bg); border-color: var(--purple); }
+.callout.purple strong { color: var(--purple); }
+
+/* ============================================================
+   CODE BLOCKS
+   ============================================================ */
+.code-block {
+  background: #0a0c0f;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #a8b5c8;
+  margin: 12px 0;
+  overflow-x: auto;
+  line-height: 1.7;
+}
+.code-block .cm { color: #546e7a; }
+.code-block .ck { color: var(--accent); }
+.code-block .cv { color: var(--green); }
+.code-block .cs { color: var(--amber); }
+.code-block .co { color: var(--red); }
+
+/* ============================================================
+   NAMING TABLE
+   ============================================================ */
+.naming-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; }
+.naming-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+.naming-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  vertical-align: top;
+}
+.naming-table tr:last-child td { border-bottom: none; }
+.naming-table tr:hover td { background: var(--bg-hover); }
+.naming-table .code { font-family: var(--font-mono); color: var(--accent); background: var(--accent-glow); padding: 1px 5px; border-radius: 4px; }
+.naming-table .ex { font-family: var(--font-mono); font-size: 11px; color: var(--green); }
+
+/* ============================================================
+   LIMITS TABLE (Tools comparison)
+   ============================================================ */
+.limits-grid { display: flex; flex-direction: column; gap: 16px; margin: 12px 0; }
+.limit-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  border-left: 3px solid var(--teal);
+}
+.limit-card h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+.limit-card .limit-trigger {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  font-style: italic;
+}
+.limit-alts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.limit-alt {
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  border: 1px solid;
+  font-weight: 500;
+}
+.alt-replace { background: var(--red-bg); border-color: var(--red-border); color: var(--red); }
+.alt-complement { background: var(--blue-bg); border-color: rgba(96,165,250,0.3); color: var(--blue); }
+.alt-migrate { background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber); }
+
+/* ============================================================
+   CHECKLIST
+   ============================================================ */
+.checklist { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition);
+  user-select: none;
+}
+.check-item:hover { border-color: var(--border-light); }
+.check-item.checked { background: var(--green-bg); border-color: var(--green-border); }
+.check-item.checked .check-box { background: var(--green); border-color: var(--green); color: #fff; }
+.check-item.checked .check-text { color: var(--text-secondary); text-decoration: line-through; opacity: 0.7; }
+.check-box {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-light);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  transition: all var(--transition);
+}
+.check-text { flex: 1; line-height: 1.4; }
+.check-priority {
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+.prio-crit { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+.prio-high { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+.prio-med { background: var(--blue-bg); color: var(--blue); border: 1px solid rgba(96,165,250,0.3); }
+
+/* ============================================================
+   PROGRESS BAR (checklist progress)
+   ============================================================ */
+.progress-wrap { margin-bottom: 16px; }
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.progress-bar {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--green);
+  border-radius: 2px;
+  transition: width 0.4s ease;
+}
+
+/* ============================================================
+   FLOW DIAGRAM (CSS-only)
+   ============================================================ */
+.flow-diagram { display: flex; flex-direction: column; gap: 0; margin: 16px 0; }
+.flow-row { display: flex; align-items: center; gap: 8px; }
+.flow-node {
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  font-weight: 500;
+}
+.flow-node.accent { border-color: var(--accent-dim); background: var(--accent-glow); color: var(--accent); }
+.flow-node.green { border-color: var(--green-border); background: var(--green-bg); color: var(--green); }
+.flow-node.red { border-color: var(--red-border); background: var(--red-bg); color: var(--red); }
+.flow-arrow { color: var(--text-muted); font-size: 14px; flex-shrink: 0; }
+.flow-connector {
+  width: 1px;
+  height: 20px;
+  background: var(--border-light);
+  margin: 0 auto;
+}
+
+/* ============================================================
+   MISC
+   ============================================================ */
+.spacer { height: 24px; }
+.tag {
+  display: inline-block;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+.tag-security { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+.tag-performance { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+.tag-dx { background: var(--blue-bg); color: var(--blue); border: 1px solid rgba(96,165,250,0.3); }
+.tag-scalability { background: var(--purple-bg); color: var(--purple); border: 1px solid rgba(167,139,250,0.3); }
+.tag-limits { background: var(--teal-bg); color: var(--teal); border: 1px solid rgba(45,212,191,0.3); }
+
+.section-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+
+.divider { height: 1px; background: var(--border); margin: 24px 0; }
+
+p.body-text { font-size: 13.5px; color: var(--text-secondary); line-height: 1.7; margin: 10px 0; }
+
+.inline-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--accent-glow);
+  color: var(--accent);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 24px 40px;
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 900px;
+}
+
+/* ============================================================
+   PRINT / EXPORT
+   ============================================================ */
+@media print {
+  .sidebar, .topbar { display: none !important; }
+  .main { margin-left: 0; }
+  .content { padding: 20px; }
+  .phase-step-body { display: block !important; }
+  body { background: #fff; color: #111; }
+  .bg-card, .bg-panel { background: #f8f8f8 !important; }
+}
+
+/* ============================================================
+   NAV ICONS (SVG-based, no emoji)
+   ============================================================ */
+.nav-icon { display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; flex-shrink:0; }
+.nav-icon svg { width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+
+/* ============================================================
+   SOURCE REFERENCE BLOCK
+   ============================================================ */
+.source-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 20px 0;
+  padding: 10px 14px;
+  background: rgba(79,142,247,0.04);
+  border: 1px solid rgba(79,142,247,0.15);
+  border-radius: var(--radius);
+  align-items: center;
+}
+.source-refs-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+.source-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--accent);
+  text-decoration: none;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-glow);
+  border: 1px solid var(--accent-dim);
+  transition: all var(--transition);
+  font-family: var(--font-body);
+}
+.source-ref:hover { background: rgba(79,142,247,0.18); border-color: var(--accent); color: #fff; }
+.source-ref svg { width:10px; height:10px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- ============================================================
+     SIDEBAR
+     ============================================================ -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-tag">Guía Oficial</div>
+    <h2>Bubble.io<br>Arquitectura Pro</h2>
+  </div>
+
+  <div class="sidebar-search">
+    <input type="text" id="search-input" placeholder="Buscar sección..." oninput="filterNav(this.value)">
+  </div>
+
+  <nav id="main-nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Antes de empezar</div>
+      <a class="nav-item active" onclick="showSection('prep')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg></span> Prep pre-proyecto
+        <span class="nav-badge badge-new">INICIO</span>
+      </a>
+      <a class="nav-item" onclick="showSection('naming')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span> Naming conventions
+      </a>
+      <a class="nav-item" onclick="showSection('architecture')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span> Arquitectura global
+      </a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Estructura visual</div>
+      <a class="nav-item" onclick="showSection('pages')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/></svg></span> Páginas
+      </a>
+      <a class="nav-item" onclick="showSection('reusables')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg></span> Reusable Elements
+      </a>
+      <a class="nav-item" onclick="showSection('navigation')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span> Centralizar Navegación
+        <span class="nav-badge badge-new">KEY</span>
+      </a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Datos</div>
+      <a class="nav-item" onclick="showSection('database')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></span> Base de datos
+      </a>
+      <a class="nav-item" onclick="showSection('fields')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg></span> Tipos / Campos
+      </a>
+      <a class="nav-item" onclick="showSection('privacy')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span> Privacy Rules
+        <span class="nav-badge badge-crit">CRÍTICO</span>
+      </a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Lógica</div>
+      <a class="nav-item" onclick="showSection('states')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg></span> Custom States
+      </a>
+      <a class="nav-item" onclick="showSection('events')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Custom Events
+      </a>
+      <a class="nav-item" onclick="showSection('backend')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span> Backend Workflows
+      </a>
+      <a class="nav-item" onclick="showSection('api')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M18 6L6 18"/><path d="M7 6h1a2 2 0 012 2v1.5a2 2 0 002 2H14a2 2 0 012 2V15a2 2 0 01-2 2h-1"/><line x1="9" y1="3" x2="9" y2="6"/><line x1="15" y1="3" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="21"/><line x1="15" y1="18" x2="15" y2="21"/></svg></span> API Connector
+      </a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Ecosistema</div>
+      <a class="nav-item" onclick="showSection('plugins')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 7h3a1 1 0 001-1V4a2 2 0 114 0v2a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-2a2 2 0 100 4h2a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-2a2 2 0 10-4 0v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-3a1 1 0 011-1h2a2 2 0 100-4H4a1 1 0 01-1-1V8a1 1 0 011-1z"/></svg></span> Plugins
+      </a>
+      <a class="nav-item" onclick="showSection('settings')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span> Configuración
+      </a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Escalabilidad</div>
+      <a class="nav-item" onclick="showSection('performance')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 00-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 012-3.95A12.88 12.88 0 0122 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 01-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span> Performance
+        <span class="nav-badge badge-warn">WU</span>
+      </a>
+      <a class="nav-item" onclick="showSection('limits')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span> Límites de Bubble
+        <span class="nav-badge badge-warn">IMPORTANTE</span>
+      </a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Calidad y equipo</div>
+      <a class="nav-item" onclick="showSection('responsive')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span> Responsive Design
+      </a>
+      <a class="nav-item" onclick="showSection('testing')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M9 3h6v7l3.3 8.3A1 1 0 0117.4 20H6.6a1 1 0 01-.9-1.7L9 10V3z"/><line x1="6" y1="3" x2="18" y2="3"/></svg></span> Testing y Debugging
+      </a>
+      <a class="nav-item" onclick="showSection('teamwork')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></span> Trabajo en equipo
+      </a>
+      <a class="nav-item" onclick="showSection('seo')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span> SEO y Meta Tags
+      </a>
+      <a class="nav-item" onclick="showSection('errors')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span> Manejo de Errores
+      </a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Checklist</div>
+      <a class="nav-item" onclick="showSection('checklist')" href="#">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span> Pre-launch checklist
+      </a>
+    </div>
+  </nav>
+</aside>
+
+<!-- ============================================================
+     MAIN CONTENT
+     ============================================================ -->
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-breadcrumb">Bubble.io → <span id="current-section-label">Preparación pre-proyecto</span></div>
+    <div class="topbar-meta">
+      <span class="topbar-tag">v2025</span>
+      <span class="topbar-tag">Manual completo</span>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ========================================================
+         SECTION: PREP PRE-PROYECTO
+         ======================================================== -->
+    <section id="sec-prep" class="section-block">
+      <div class="page-hero">
+        <div class="pre-label">Fase 0 — Antes de abrir el editor</div>
+        <h1>Preparación pre-proyecto</h1>
+        <p class="hero-desc">El 80% de los problemas de performance, seguridad y mantenibilidad en Bubble se originan en decisiones que nunca se tomaron antes de empezar a construir. Esta sección es tu mapa antes de escribir la primera línea.</p>
+        <div class="hero-chips">
+          <span class="chip">Planificación</span>
+          <span class="chip">Arquitectura</span>
+          <span class="chip">Seguridad</span>
+          <span class="chip">Escalabilidad</span>
+          <span class="chip">Mantenibilidad</span>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-number">01</span>
+        <div class="section-header-text">
+          <h2>Proceso paso a paso antes de abrir Bubble</h2>
+          <p>Sigue esta secuencia. Cada paso desbloquea el siguiente con decisiones más informadas.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/getting-started" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Intro al editor</a><a class="source-ref" href="https://manual.bubble.io/help-guides/data/the-database/data-types-and-fields" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Data types</a><a class="source-ref" href="https://manual.bubble.io/help-guides/security" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Security overview</a></div>
+
+      <div class="phase-steps">
+
+        <div class="phase-step open">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-blue">1</div>
+            <div>
+              <div class="phase-step-title">Define el scope exacto con un documento de funcionalidades</div>
+              <div class="phase-step-subtitle">No escribas una línea en Bubble hasta tener esto claro</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Antes de abrir el editor, documenta en un Google Doc o Notion:</p>
+            <div class="gb-grid">
+              <div class="gb-card info">
+                <div class="gb-label">→ Qué documentar</div>
+                <ul class="gb-list">
+                  <li>Lista de todas las páginas de la app</li>
+                  <li>Roles de usuario y sus permisos (Admin, User, Guest)</li>
+                  <li>Flujos críticos del negocio (compra, registro, onboarding)</li>
+                  <li>Integraciones externas necesarias (Stripe, Sendgrid, etc.)</li>
+                  <li>Volumen de datos estimado (usuarios, registros por mes)</li>
+                  <li>Requisitos de compliance (GDPR, HIPAA, etc.)</li>
+                </ul>
+              </div>
+              <div class="gb-card warn">
+                <div class="gb-label">⚠ Señales de alerta temprana</div>
+                <ul class="gb-list">
+                  <li>Si hay más de 3 roles complejos → planea bien los privacy rules</li>
+                  <li>Si necesitas reportes complejos → considera si Bubble puede con eso</li>
+                  <li>Si el volumen supera 100k registros → planea archivado desde ya</li>
+                  <li>Si necesitas real-time → evalúa plugins de WebSocket</li>
+                  <li>Si necesitas lógica muy compleja → evalúa complementos backend</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-blue">2</div>
+            <div>
+              <div class="phase-step-title">Diseña el modelo de datos en papel primero</div>
+              <div class="phase-step-subtitle">Tu base de datos es el contrato de tu app. Cambiarla después es costoso.</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Usa Miro, Lucid, Whimsical o papel. Dibuja cada tipo de dato y sus relaciones antes de crear nada en Bubble.</p>
+            <div class="callout gold">
+              <strong>Regla de oro del modelo de datos</strong>
+              Pregúntate: ¿Necesito buscar por este campo? → Si sí, debe estar en un tipo propio o ser un Option Set. ¿Este dato cambia frecuentemente? → No lo desnormalices. ¿Este campo lo tendrán miles de registros? → Cuidado con los tipos "List of".
+            </div>
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Estructura sana</div>
+                <ul class="gb-list">
+                  <li>Un tipo de dato por entidad del negocio</li>
+                  <li>Relaciones via campo de referencia (no texto)</li>
+                  <li>Option Sets para enumeraciones estáticas</li>
+                  <li>Campos sencillos en tipos frecuentemente buscados</li>
+                  <li>Datos de auditoría en tipo separado si son muchos</li>
+                </ul>
+              </div>
+              <div class="gb-card bad">
+                <div class="gb-label">✗ Anti-patrones comunes</div>
+                <ul class="gb-list">
+                  <li>Tipo "User" con 60+ campos de todo el sistema</li>
+                  <li>Listas anidadas dentro de listas (List of List of...)</li>
+                  <li>Campo "status" de tipo texto libre (usar Option Set)</li>
+                  <li>Guardar JSON crudo en un campo de texto</li>
+                  <li>Relaciones circulares sin fin claro</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-blue">3</div>
+            <div>
+              <div class="phase-step-title">Define la arquitectura de páginas y navegación</div>
+              <div class="phase-step-subtitle">Decide qué es una página vs qué es un popup vs qué es un reusable</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Haz un sitemap en tu herramienta favorita. Para cada vista, decide su tipo:</p>
+            <div class="flow-diagram">
+              <div class="flow-row">
+                <div class="flow-node accent">Vista nueva</div>
+                <div class="flow-arrow">→</div>
+                <div class="flow-node">¿Se accede desde una URL directa?</div>
+              </div>
+              <div class="flow-connector"></div>
+              <div class="flow-row">
+                <div class="flow-node green">Sí → Página</div>
+                <div style="width:20px"></div>
+                <div class="flow-node">¿Se superpone sobre otra?</div>
+              </div>
+              <div class="flow-connector"></div>
+              <div class="flow-row">
+                <div class="flow-node green">Sí → Popup/Group</div>
+                <div style="width:20px"></div>
+                <div class="flow-node green">Aparece en 2+ páginas → Reusable</div>
+              </div>
+            </div>
+            <div class="gb-card info" style="margin-top:12px">
+              <div class="gb-label">→ Reglas de estructura de páginas</div>
+              <ul class="gb-list">
+                <li>Máximo ~300-400 elementos por página para que el editor no sea lento</li>
+                <li>Usa el Type of Content de la página para pasar datos, no custom states globales</li>
+                <li>Separa el dashboard de admin en páginas completamente distintas con sus propios reusables</li>
+                <li>Una página de "settings" puede tener múltiples tabs como grupos mostrados/ocultos</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-green">4</div>
+            <div>
+              <div class="phase-step-title">Define los roles de usuario y los permisos desde el primer día</div>
+              <div class="phase-step-subtitle">Privacy Rules son el contrato de seguridad. Planéalas antes.</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="callout danger">
+              <strong>⚠ Crítico de seguridad</strong>
+              Por defecto, todos los datos de Bubble son accesibles públicamente. Sin privacy rules configuradas, cualquier usuario técnico puede extraer toda tu base de datos usando la Data API. Esto NO es opcional.
+            </div>
+            <div class="gb-card note" style="margin-top:8px">
+              <div class="gb-label">◆ Cómo planear los roles</div>
+              <ul class="gb-list">
+                <li>Lista todos los roles: Anónimo, Autenticado, Admin, Super Admin, etc.</li>
+                <li>Para cada tipo de dato: ¿quién puede ver? ¿quién puede editar? ¿quién puede borrar?</li>
+                <li>Guarda esto en una tabla en tu doc antes de empezar a construir</li>
+                <li>Diseña los campos del User para soportar esos roles (campo "role" tipo Option Set)</li>
+                <li>Nunca uses el campo Admin nativo de Bubble para lógica de negocio: crea tu propio campo de rol</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-amber">5</div>
+            <div>
+              <div class="phase-step-title">Elige y configura integraciones externas antes de construir UI</div>
+              <div class="phase-step-subtitle">Stripe, emails, analytics, mapas — decide qué usarás y cómo</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Hacerlo bien</div>
+                <ul class="gb-list">
+                  <li>Decide si usas plugin nativo o API Connector para cada integración</li>
+                  <li>Crea cuentas de staging/sandbox en cada servicio externo</li>
+                  <li>Guarda todas las keys en las Variables de Entorno de Bubble Settings</li>
+                  <li>Prueba la integración en Development antes de construir el UI encima</li>
+                </ul>
+              </div>
+              <div class="gb-card bad">
+                <div class="gb-label">✗ Errores comunes</div>
+                <ul class="gb-list">
+                  <li>Hardcodear API keys en el API Connector directamente</li>
+                  <li>Usar credenciales de producción en el ambiente de desarrollo</li>
+                  <li>Instalar 3 plugins de pagos sin decidir cuál usar</li>
+                  <li>Olvidarse de configurar dominios de email (mensajes van a spam)</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-purple">6</div>
+            <div>
+              <div class="phase-step-title">Crea el sistema de estilos y componentes base primero</div>
+              <div class="phase-step-subtitle">Design System antes de construir cualquier página</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Antes de crear la primera página de feature, crea en Bubble:</p>
+            <div class="gb-card good">
+              <div class="gb-label">✓ Orden recomendado de construcción</div>
+              <ul class="gb-list">
+                <li><strong>Primero:</strong> Styles globales (colores, tipografía, botones) en la pestaña Styles</li>
+                <li><strong>Segundo:</strong> Reusable Elements base: Navbar, Footer, Sidebar, Modal base, Toast/Alert</li>
+                <li><strong>Tercero:</strong> Página de auth (Login/Signup/Reset Password)</li>
+                <li><strong>Cuarto:</strong> Página index/dashboard base con el layout</li>
+                <li><strong>Quinto:</strong> Recién entonces empezar features individuales</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /phase-steps -->
+    </section>
+
+    <!-- ========================================================
+         SECTION: NAMING CONVENTIONS
+         ======================================================== -->
+    <section id="sec-naming" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">02</span>
+        <div class="section-header-text">
+          <h2>Naming Conventions</h2>
+          <p>Un sistema de nombres consistente es la diferencia entre un proyecto que escala y uno que nadie quiere mantener.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/design/styling/styles" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Styles</a><a class="source-ref" href="https://manual.bubble.io/the-glossary" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Terminología general</a></div>
+
+      <div class="section-tags">
+        <span class="tag tag-dx">Developer Experience</span>
+        <span class="tag tag-scalability">Mantenibilidad</span>
+      </div>
+
+      <p class="body-text">Adopta estas convenciones al inicio del proyecto y aplícalas sin excepciones. La inconsistencia en nombres es deuda técnica acumulada.</p>
+
+      <table class="naming-table">
+        <thead>
+          <tr>
+            <th>Entidad</th>
+            <th>Convención</th>
+            <th>Prefijo / Patrón</th>
+            <th>Ejemplos</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Tipos de datos</td>
+            <td><span class="code">PascalCase</span></td>
+            <td>Sin prefijo</td>
+            <td><span class="ex">UserProfile, OrderItem, BlogPost</span></td>
+          </tr>
+          <tr>
+            <td>Campos de DB</td>
+            <td><span class="code">snake_case</span></td>
+            <td>Sin prefijo</td>
+            <td><span class="ex">order_status, created_by, is_published</span></td>
+          </tr>
+          <tr>
+            <td>Páginas</td>
+            <td><span class="code">kebab-case</span></td>
+            <td>Sin prefijo</td>
+            <td><span class="ex">user-profile, order-detail, admin-dashboard</span></td>
+          </tr>
+          <tr>
+            <td>Reusable Elements</td>
+            <td><span class="code">PascalCase</span></td>
+            <td><span class="code">RE_</span></td>
+            <td><span class="ex">RE_Navbar, RE_ProductCard, RE_LoginModal</span></td>
+          </tr>
+          <tr>
+            <td>Grupos en página</td>
+            <td><span class="code">PascalCase</span></td>
+            <td><span class="code">G_</span></td>
+            <td><span class="ex">G_HeroSection, G_FilterPanel, G_EmptyState</span></td>
+          </tr>
+          <tr>
+            <td>Popups</td>
+            <td><span class="code">PascalCase</span></td>
+            <td><span class="code">P_</span></td>
+            <td><span class="ex">P_ConfirmDelete, P_EditUser, P_ViewMedia</span></td>
+          </tr>
+          <tr>
+            <td>Repeating Groups</td>
+            <td><span class="code">PascalCase</span></td>
+            <td><span class="code">RG_</span></td>
+            <td><span class="ex">RG_ProductsList, RG_CommentsFeed, RG_Notifications</span></td>
+          </tr>
+          <tr>
+            <td>Backend Workflows</td>
+            <td><span class="code">kebab-case</span></td>
+            <td>verbo-sustantivo</td>
+            <td><span class="ex">send-order-confirmation, process-refund, sync-user-data</span></td>
+          </tr>
+          <tr>
+            <td>Custom Events</td>
+            <td><span class="code">snake_case</span></td>
+            <td>verbo_sustantivo</td>
+            <td><span class="ex">submit_form, refresh_data, calculate_total</span></td>
+          </tr>
+          <tr>
+            <td>Custom States (bool)</td>
+            <td><span class="code">snake_case</span></td>
+            <td><span class="code">is_</span> o <span class="code">has_</span></td>
+            <td><span class="ex">is_loading, is_edit_mode, has_error</span></td>
+          </tr>
+          <tr>
+            <td>Custom States (data)</td>
+            <td><span class="code">snake_case</span></td>
+            <td><span class="code">selected_</span> o <span class="code">current_</span></td>
+            <td><span class="ex">selected_product, current_tab, temp_draft</span></td>
+          </tr>
+          <tr>
+            <td>Option Sets</td>
+            <td><span class="code">PascalCase</span></td>
+            <td>Sin prefijo, nombre singular</td>
+            <td><span class="ex">OrderStatus, UserRole, PaymentMethod</span></td>
+          </tr>
+          <tr>
+            <td>API Workflows (públicos)</td>
+            <td><span class="code">kebab-case</span></td>
+            <td>URL-friendly</td>
+            <td><span class="ex">create-payment-intent, webhook-stripe, bulk-email</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout gold">
+        <strong>Regla de consistencia</strong>
+        Elige una convención y documéntala. Lo peor no es usar camelCase ni snake_case, sino mezclarlos. Define esto en el día 1 y compártelo con todos los colaboradores.
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: ARQUITECTURA GLOBAL
+         ======================================================== -->
+    <section id="sec-architecture" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">03</span>
+        <div class="section-header-text">
+          <h2>Arquitectura Global del Proyecto</h2>
+          <p>Cómo organizar los bloques de tu app para que escale sin convertirse en un espagueti.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/the-frontend-and-backend" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Frontend y backend</a><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/workflows" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Workflows</a><a class="source-ref" href="https://manual.bubble.io/help-guides/design" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Design overview</a></div>
+
+      <div class="section-tags">
+        <span class="tag tag-scalability">Escalabilidad</span>
+        <span class="tag tag-dx">DX</span>
+      </div>
+
+      <div class="phase-steps">
+        <div class="phase-step open">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-blue">→</div>
+            <div>
+              <div class="phase-step-title">Modelo de capas en Bubble</div>
+              <div class="phase-step-subtitle">Piensa tu app en 3 capas separadas de responsabilidad</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-card info">
+              <div class="gb-label">→ Capa 1: Datos</div>
+              <ul class="gb-list">
+                <li>Data Types, Fields, Option Sets</li>
+                <li>Privacy Rules (se definen aquí, afectan a todas las capas)</li>
+                <li>Regla: los datos no deben saber nada de la UI</li>
+              </ul>
+            </div>
+            <div class="spacer" style="height:8px"></div>
+            <div class="gb-card note">
+              <div class="gb-label">◆ Capa 2: Lógica de negocio</div>
+              <ul class="gb-list">
+                <li>Backend Workflows: toda la lógica crítica vive aquí</li>
+                <li>API Connector: integraciones externas</li>
+                <li>Custom Events reutilizables en Reusables</li>
+                <li>Regla: la lógica no debe depender de la UI para funcionar</li>
+              </ul>
+            </div>
+            <div class="spacer" style="height:8px"></div>
+            <div class="gb-card good">
+              <div class="gb-label">✓ Capa 3: Presentación</div>
+              <ul class="gb-list">
+                <li>Páginas, Reusable Elements, Popups</li>
+                <li>Custom States (estado temporal de UI)</li>
+                <li>Frontend Workflows (solo para UI: show/hide, navigate, etc.)</li>
+                <li>Regla: la UI solo llama a la capa de lógica, nunca la reemplaza</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-green">→</div>
+            <div>
+              <div class="phase-step-title">Principio DRY en Bubble</div>
+              <div class="phase-step-subtitle">Don't Repeat Yourself — la regla de oro de la mantenibilidad</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Si te repites en UI → Reusable Element</div>
+                <ul class="gb-list">
+                  <li>Mismo bloque de elementos en 2+ páginas → Reusable</li>
+                  <li>Un cambio de diseño lo actualizas en un solo lugar</li>
+                  <li>El browser lo cachea: carga una vez, reutiliza siempre</li>
+                </ul>
+              </div>
+              <div class="gb-card good">
+                <div class="gb-label">✓ Si te repites en lógica frontend → Custom Event</div>
+                <ul class="gb-list">
+                  <li>Mismos pasos en 2+ workflows de la misma página</li>
+                  <li>Parametrizable para casos distintos</li>
+                  <li>Corre en cliente: 0 workload units</li>
+                </ul>
+              </div>
+              <div class="gb-card good">
+                <div class="gb-label">✓ Si te repites en lógica de negocio → Backend Workflow</div>
+                <ul class="gb-list">
+                  <li>Lógica que se llama desde múltiples páginas</li>
+                  <li>Operaciones críticas que no deben depender del cliente</li>
+                  <li>Lógica que debe correr aunque el usuario cierre el browser</li>
+                </ul>
+              </div>
+              <div class="gb-card bad">
+                <div class="gb-label">✗ Señales de que estás repitiendo</div>
+                <ul class="gb-list">
+                  <li>Copias y pegas bloques de workflows</li>
+                  <li>Duplicas elementos visuales entre páginas</li>
+                  <li>Tienes 3+ workflows que hacen casi lo mismo</li>
+                  <li>Un bug te obliga a corregirlo en 4 lugares</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: NAVIGATION CENTRALIZADA
+         ======================================================== -->
+    <section id="sec-navigation" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">04</span>
+        <div class="section-header-text">
+          <h2>Centralizar la Navegación</h2>
+          <p>Uno de los patrones más importantes y menos documentados en Bubble. Una navegación descentralizada es una pesadilla de mantenimiento.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/navigation" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Navigation</a><a class="source-ref" href="https://manual.bubble.io/core-resources/actions/navigation" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Go to page action</a><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/navigation/url-parameters" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>URL parameters</a></div>
+
+      <div class="section-tags">
+        <span class="tag tag-dx">Mantenibilidad</span>
+        <span class="tag tag-scalability">Escalabilidad</span>
+      </div>
+
+      <div class="callout gold">
+        <strong>El problema sin centralizar</strong>
+        Si tienes 20 páginas y cada una tiene su propia lógica de "ir a inicio" hardcodeada, cuando cambie el nombre de la página de inicio, tienes que actualizar 20 workflows manualmente. Uno por uno. Sin olvidarte ninguno.
+      </div>
+
+      <div class="phase-steps">
+        <div class="phase-step open">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-teal">1</div>
+            <div>
+              <div class="phase-step-title">Patrón: Reusable de Navegación Central</div>
+              <div class="phase-step-subtitle">Un único reusable contiene TODA la lógica de navegación de la app</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Crea un Reusable Element llamado <span class="inline-code">RE_AppNav</span> o <span class="inline-code">RE_NavigationController</span> sin elementos visuales (o mínimos). Este reusable tiene un Custom Event por cada destino de navegación importante.</p>
+
+            <div class="gb-card note">
+              <div class="gb-label">◆ Cómo construirlo</div>
+              <ul class="gb-list">
+                <li>Crea el reusable <span class="inline-code">RE_NavController</span> (puede ser invisible)</li>
+                <li>Dentro, crea Custom Events: <span class="inline-code">go_to_dashboard</span>, <span class="inline-code">go_to_profile</span>, <span class="inline-code">go_to_order_detail</span></li>
+                <li>Cada Custom Event tiene el workflow de navegación correspondiente</li>
+                <li>El event <span class="inline-code">go_to_order_detail</span> recibe un parámetro tipo <span class="inline-code">Order</span></li>
+                <li>Coloca este reusable en todas las páginas que necesitan navegar</li>
+                <li>Desde cualquier página, llamas <span class="inline-code">Trigger event → RE_NavController → go_to_dashboard</span></li>
+              </ul>
+            </div>
+
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Ventajas</div>
+                <ul class="gb-list">
+                  <li>Cambias la URL destino en un solo lugar</li>
+                  <li>Puedes agregar lógica antes de navegar (tracking, guards)</li>
+                  <li>Un solo lugar para agregar animaciones de transición</li>
+                  <li>Fácil de auditar qué páginas son destino de navegación</li>
+                </ul>
+              </div>
+              <div class="gb-card bad">
+                <div class="gb-label">✗ Sin centralizar</div>
+                <ul class="gb-list">
+                  <li>Navegación hardcodeada en cada botón de cada página</li>
+                  <li>Un cambio de ruta rompe múltiples lugares</li>
+                  <li>Imposible agregar guards globales (¿está logueado?)</li>
+                  <li>No hay un inventario de navegaciones posibles</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-teal">2</div>
+            <div>
+              <div class="phase-step-title">Patrón: Guards de acceso centralizados</div>
+              <div class="phase-step-subtitle">Verifica permisos antes de cargar cualquier página sensible</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">En el evento <span class="inline-code">Page is loaded</span> de cada página protegida, agrega lógica de verificación. Si no cumple → navega a login o a 404.</p>
+            <div class="gb-card info">
+              <div class="gb-label">→ Guards recomendados por tipo de página</div>
+              <ul class="gb-list">
+                <li><strong>Páginas autenticadas:</strong> Current User is logged in = No → Go to login</li>
+                <li><strong>Páginas de admin:</strong> Current User's role ≠ Admin → Go to index</li>
+                <li><strong>Páginas de recurso específico:</strong> Current Page Order is empty → Go to 404</li>
+                <li><strong>Onboarding:</strong> Current User's onboarding_complete = No → Go to onboarding</li>
+              </ul>
+            </div>
+            <div class="callout info">
+              <strong>Tip avanzado</strong>
+              Crea un Reusable <span class="inline-code">RE_AuthGuard</span> que puedas colocar en todas las páginas protegidas. Su lógica interna en "On page load" verifica los permisos y redirige si es necesario. Un solo lugar donde mantener la lógica de seguridad de acceso.
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-teal">3</div>
+            <div>
+              <div class="phase-step-title">Patrón: Centralizar funciones globales en un Reusable</div>
+              <div class="phase-step-subtitle">Toast/alerts, tracking, logs de actividad — un solo lugar</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">El mismo patrón del NavController aplica para cualquier función que se use en múltiples páginas:</p>
+            <div class="gb-card note">
+              <div class="gb-label">◆ Reusables de función global recomendados</div>
+              <ul class="gb-list">
+                <li><span class="inline-code">RE_ToastController</span> — muestra notificaciones tipo toast desde cualquier página</li>
+                <li><span class="inline-code">RE_AnalyticsTracker</span> — dispara eventos de tracking (Segment, Mixpanel) centralizados</li>
+                <li><span class="inline-code">RE_ActivityLogger</span> — crea registros de auditoría en la DB en un solo lugar</li>
+                <li><span class="inline-code">RE_ErrorHandler</span> — manejo centralizado de errores con logging y UX consistente</li>
+                <li><span class="inline-code">RE_PermissionsGuard</span> — verifica permisos antes de ejecutar acciones críticas</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: PÁGINAS
+         ======================================================== -->
+    <section id="sec-pages" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">05</span>
+        <div class="section-header-text">
+          <h2>Páginas</h2>
+          <p>Estructura, performance y organización de las páginas de tu app.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/design/pages" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Páginas</a><a class="source-ref" href="https://manual.bubble.io/core-resources/bubbles-interface/design-tab" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Page settings</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/seo/seo-page" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>SEO: Page</a></div>
+      <div class="section-tags">
+        <span class="tag tag-performance">Performance</span>
+        <span class="tag tag-dx">DX</span>
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Buenas prácticas</div>
+          <ul class="gb-list">
+            <li>Nombre en kebab-case y sin abreviaciones ambiguas</li>
+            <li>Asigna Type of Content para pasar data vía URL</li>
+            <li>Configura restricciones de acceso en cada página</li>
+            <li>Lazy-load grupos: data source vacío hasta que el grupo sea visible</li>
+            <li>Usa slugs para URLs SEO-friendly en content types públicos</li>
+            <li>Personaliza la página 404 para buena UX</li>
+            <li>Agrupa elementos dentro de containers bien nombrados</li>
+            <li>Configura meta tags y page title dinámicos para SEO</li>
+            <li>Máximo ~300-400 elementos por página</li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Malas prácticas</div>
+          <ul class="gb-list">
+            <li>Páginas llamadas "Page A", "new_page_3"</li>
+            <li>Cargar todo la data al iniciar aunque no sea visible</li>
+            <li>Sin restricciones de acceso: cualquier URL es pública</li>
+            <li>Duplicar elementos entre páginas en lugar de reusables</li>
+            <li>Páginas con 600+ elementos que hacen el editor lento</li>
+            <li>Pasar data sensible en query params de URL</li>
+            <li>No configurar el responsive design (solo desktop)</li>
+            <li>Olvidarse de actualizar el Page Title en cada página</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout info">
+        <strong>Tip de performance por página</strong>
+        Prueba tu app en modo incógnito como usuario anónimo regularmente. Es la única manera de verificar que los privacy rules funcionan y que el tiempo de carga es el real para usuarios nuevos.
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: REUSABLE ELEMENTS
+         ======================================================== -->
+    <section id="sec-reusables" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">06</span>
+        <div class="section-header-text">
+          <h2>Reusable Elements</h2>
+          <p>El componente fundamental de una arquitectura Bubble limpia y escalable.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/design/reusable-elements" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Reusable elements</a><a class="source-ref" href="https://manual.bubble.io/core-resources/events/custom-events" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Custom events</a><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/custom-states" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Custom states</a></div>
+      <div class="section-tags">
+        <span class="tag tag-performance">Performance</span>
+        <span class="tag tag-scalability">Escalabilidad</span>
+        <span class="tag tag-dx">DX</span>
+      </div>
+      <div class="callout success">
+        <strong>Por qué los reusables mejoran el performance</strong>
+        Un reusable se descarga UNA vez del servidor y queda cacheado en el browser. Al navegar a otra página que lo usa, no se vuelve a descargar. Esto acelera la navegación entre páginas de forma significativa.
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Buenas prácticas</div>
+          <ul class="gb-list">
+            <li>Todo lo que aparece en 2+ páginas → siempre reusable</li>
+            <li>Asigna Type of Content y recibe datos vía Data Source</li>
+            <li>Encapsula workflows complejos dentro del reusable</li>
+            <li>Crea reusables "invisibles" solo para lógica reutilizable</li>
+            <li>Usa Custom Events del reusable para comunicarte hacia afuera</li>
+            <li>Prefijo RE_ en todos los nombres</li>
+            <li>Documenta qué espera recibir cada reusable</li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Malas prácticas</div>
+          <ul class="gb-list">
+            <li>Crear reusable para algo que aparece en una sola página</li>
+            <li>Pasar data via custom states globales en lugar del Type of Content</li>
+            <li>Anidar reusables dentro de reusables más de 2 niveles</li>
+            <li>Pensar que cambiar una instancia cambia todas las demás</li>
+            <li>No usar prefijos — todos los reusables con nombres genéricos</li>
+            <li>Copiar y pegar el mismo bloque en lugar de crear el reusable</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: DATABASE
+         ======================================================== -->
+    <section id="sec-database" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">07</span>
+        <div class="section-header-text">
+          <h2>Base de Datos</h2>
+          <p>La fundación de tu app. Un mal diseño de datos es el origen del 60% de los problemas de performance en Bubble.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/data/the-database" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>La base de datos</a><a class="source-ref" href="https://manual.bubble.io/help-guides/data/the-database/data-types-and-fields" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Data types y fields</a><a class="source-ref" href="https://manual.bubble.io/help-guides/data/the-database/searching-for-data" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Searching for data</a></div>
+      <div class="section-tags">
+        <span class="tag tag-performance">Performance</span>
+        <span class="tag tag-scalability">Escalabilidad</span>
+        <span class="tag tag-security">Seguridad</span>
+      </div>
+      <div class="callout danger">
+        <strong>La regla más importante de búsquedas en Bubble</strong>
+        Filtra SIEMPRE con Constraints (server-side). Nunca con :filtered (client-side). Una búsqueda sin constraints correctas puede cargar miles de registros innecesarios al browser del usuario.
+      </div>
+      <div class="code-block">
+<span class="cm">-- ✓ CORRECTO: filtrado en el servidor (rápido y seguro)</span>
+<span class="ck">Do a search for</span> Invoices
+  <span class="cv">Constraint:</span> status = <span class="cs">"paid"</span>
+  <span class="cv">Constraint:</span> created_by = <span class="cs">Current User</span>
+  <span class="cv">Sort by:</span> Date created (desc)
+
+<span class="cm">-- ✗ INCORRECTO: filtrado en cliente (lento e inseguro)</span>
+<span class="ck">Do a search for</span> Invoices
+  <span class="co">:filtered</span> (Advanced: This Invoice's status = <span class="cs">"paid"</span>)
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Diseño sano</div>
+          <ul class="gb-list">
+            <li>Un tipo por entidad de negocio real</li>
+            <li>Relaciones via campo de referencia, no texto</li>
+            <li>Option Sets para listas estáticas (estados, roles, categorías)</li>
+            <li>Paginación en todos los Repeating Groups (&lt;50 items)</li>
+            <li>Archiva registros antiguos con workflows recurrentes</li>
+            <li>Linkea datos al User para facilitar privacy rules</li>
+            <li>Desnormaliza solo datos de lectura frecuente y baja actualización</li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Anti-patrones</div>
+          <ul class="gb-list">
+            <li>Tipo User con 80 campos de todo el sistema</li>
+            <li>Listas anidadas profundas (List of List of...)</li>
+            <li>Texto libre donde debería haber Option Set</li>
+            <li>JSON crudo almacenado en campo de texto</li>
+            <li>Chained queries de 3+ niveles sin límites</li>
+            <li>Repeating Group sin paginación con cientos de items</li>
+            <li>Campos sin privacy rules en tipos sensibles</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: FIELDS / TIPOS
+         ======================================================== -->
+    <section id="sec-fields" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">08</span>
+        <div class="section-header-text">
+          <h2>Tipos de Datos y Campos</h2>
+          <p>La elección correcta del tipo de campo afecta el performance de búsquedas y el consumo de workload.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/data/the-database/data-types-and-fields" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Data types y fields</a><a class="source-ref" href="https://manual.bubble.io/core-resources/data/data-types/fields" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Field types</a><a class="source-ref" href="https://manual.bubble.io/help-guides/data/the-database/data-types-and-fields/options-sets" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Opciones (Options sets)</a></div>
+      <div class="section-tags">
+        <span class="tag tag-performance">Performance</span>
+      </div>
+      <table class="naming-table">
+        <thead>
+          <tr><th>Situación</th><th>Tipo correcto</th><th>Evitar</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Valor verdadero/falso</td><td><span class="code">yes/no</span> — más ligero</td><td>Texto "true"/"false"</td></tr>
+          <tr><td>Estado o categoría fija</td><td><span class="code">Option Set</span></td><td>Texto libre (typos)</td></tr>
+          <tr><td>Referencia a otro registro</td><td>Campo tipo <span class="code">DataType</span></td><td>Guardar el UID como texto</td></tr>
+          <tr><td>Valores numéricos</td><td><span class="code">number</span></td><td>Texto formateado "1,000"</td></tr>
+          <tr><td>Fechas y horas</td><td><span class="code">date</span></td><td>Texto "2024-01-15"</td></tr>
+          <tr><td>Imágenes / archivos</td><td><span class="code">image</span> / <span class="code">file</span></td><td>URL texto sin privacy</td></tr>
+          <tr><td>Textos largos (bio, descripción)</td><td><span class="code">text</span> en tipo separado</td><td>En el tipo principal si no siempre se necesita</td></tr>
+        </tbody>
+      </table>
+      <div class="callout danger">
+        <strong>Al borrar un campo: 3 pasos obligatorios</strong>
+        1) Limpia los datos existentes via backend workflow. 2) Revisa y actualiza las privacy rules relacionadas. 3) Verifica que las respuestas de la Data API no expongan el campo. El dato persiste en la DB aunque borres el campo del editor.
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: PRIVACY RULES
+         ======================================================== -->
+    <section id="sec-privacy" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">09</span>
+        <div class="section-header-text">
+          <h2>Privacy Rules</h2>
+          <p>La primera y más importante línea de defensa de tu app. Sin ellas, tus datos son públicos.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/security/privacy-rules" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Privacy rules</a><a class="source-ref" href="https://manual.bubble.io/help-guides/security/the-bubble-api/the-data-api/data-api-privacy-rules" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Data API privacy</a><a class="source-ref" href="https://manual.bubble.io/help-guides/security" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Security overview</a></div>
+      <div class="section-tags">
+        <span class="tag tag-security">Seguridad crítica</span>
+      </div>
+      <div class="callout danger">
+        <strong>🔴 Riesgo crítico de seguridad</strong>
+        Bubble considera todos los datos como PÚBLICOS por defecto. Ocultar un elemento en la UI NO protege el dato. Un usuario técnico puede extraer datos no protegidos directamente vía la Data API. Las privacy rules son la ÚNICA protección real a nivel servidor.
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Protocolo correcto</div>
+          <ul class="gb-list">
+            <li>Configura privacy rules en TODOS los tipos desde el día 1</li>
+            <li>Principio de mínimo privilegio: niega todo, otorga explícitamente</li>
+            <li>Aplica reglas por campo para granularidad máxima</li>
+            <li>Linkea datos al User para reglas tipo "solo ve sus propios"</li>
+            <li>Usa "Run as" para probar como cada tipo de usuario</li>
+            <li>Protege también los archivos subidos (imágenes, docs)</li>
+            <li>Audita privacy rules al agregar nuevos campos</li>
+            <li>Usa Flusk para auditoría automática de seguridad</li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Errores fatales</div>
+          <ul class="gb-list">
+            <li>Tipos de datos sin ninguna privacy rule</li>
+            <li>Regla "Everyone can see everything" en datos sensibles</li>
+            <li>Confiar en que la UI oculta los datos (no lo hace)</li>
+            <li>Testear solo como Admin (quien ve todo)</li>
+            <li>Backend workflows que bypassean privacy rules sin intención</li>
+            <li>Olvidarse de proteger archivos adjuntos</li>
+            <li>No actualizar reglas al eliminar campos</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout info">
+        <strong>Doble beneficio de las privacy rules</strong>
+        Además de seguridad, las privacy rules actúan como constraints de búsqueda: reducen los resultados que el servidor necesita procesar, mejorando el performance de todas las búsquedas automáticamente.
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: CUSTOM STATES
+         ======================================================== -->
+    <section id="sec-states" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">10</span>
+        <div class="section-header-text">
+          <h2>Custom States</h2>
+          <p>Variables del cliente. Cero workload. Perfectas para estado temporal de UI.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/custom-states" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Custom states</a><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/dynamic-expressions" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Dynamic expressions</a></div>
+      <div class="section-tags">
+        <span class="tag tag-performance">Performance</span>
+        <span class="tag tag-dx">DX</span>
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Úsalos para</div>
+          <ul class="gb-list">
+            <li>Qué tab está activo en la UI actual</li>
+            <li>Si un panel lateral está abierto o cerrado</li>
+            <li>Modo edición vs modo lectura de un formulario</li>
+            <li>Resultado temporal de un cálculo local</li>
+            <li>El item seleccionado en una lista antes de confirmar</li>
+            <li>Estado de carga (is_loading) de una operación</li>
+            <li>Filtros UI locales antes de aplicar búsqueda real</li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Nunca los uses para</div>
+          <ul class="gb-list">
+            <li>Datos que deben persistir al recargar la página</li>
+            <li>Lógica de seguridad o permisos (son manipulables)</li>
+            <li>Reemplazar la base de datos para datos importantes</li>
+            <li>Pasar data entre páginas (se pierden al navegar)</li>
+            <li>Información que otros usuarios deberían ver</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout gold">
+        <strong>Custom States = 0 Workload Units</strong>
+        Todo lo que puedas hacer con custom states en lugar de ir al servidor te ahorra workload. Filtra listas localmente con custom states antes de hacer la búsqueda final al servidor si el usuario aún no ha terminado de configurar los filtros.
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: CUSTOM EVENTS
+         ======================================================== -->
+    <section id="sec-events" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">11</span>
+        <div class="section-header-text">
+          <h2>Custom Events</h2>
+          <p>Las "funciones" del frontend de Bubble. Elimina la duplicación de lógica y centraliza workflows.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/core-resources/events/custom-events" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Custom events</a><a class="source-ref" href="https://manual.bubble.io/core-resources/events/general-events" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>General events</a><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/workflows/events/frontend-events" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Frontend events</a></div>
+      <div class="section-tags">
+        <span class="tag tag-dx">DX</span>
+        <span class="tag tag-performance">Performance</span>
+      </div>
+      <div class="callout info">
+        <strong>Custom Event vs Backend Workflow — cuándo usar cada uno</strong>
+        Custom Event: lógica de UI específica de página, sin servidor, instantáneo, 0 WU. Backend Workflow: lógica de negocio crítica, con servidor, puede correr en background, consume WU pero es seguro y persistente.
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Patrones correctos</div>
+          <ul class="gb-list">
+            <li>Cualquier secuencia de acciones repetida en 2+ workflows → Custom Event</li>
+            <li>Usa parámetros para hacerlos reutilizables (tipo, valor, ID)</li>
+            <li>Usa return values para devolver datos al workflow llamador</li>
+            <li>En Reusables: úsalos para exponer puntos de interacción desde la página</li>
+            <li>Nombres como funciones: <span class="inline-code">submit_checkout_form</span>, <span class="inline-code">refresh_cart</span></li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Errores comunes</div>
+          <ul class="gb-list">
+            <li>Crear el mismo bloque de acciones en 5 workflows distintos</li>
+            <li>Pensar que un Custom Event de una página está disponible en otra</li>
+            <li>Usar para lógica de negocio crítica que debería estar en el backend</li>
+            <li>No usar parámetros y depender de custom states para el contexto</li>
+            <li>Nombres genéricos: "Event A", "my event"</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: BACKEND WORKFLOWS
+         ======================================================== -->
+    <section id="sec-backend" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">12</span>
+        <div class="section-header-text">
+          <h2>Backend Workflows</h2>
+          <p>El motor de lógica de negocio de Bubble. Todo lo crítico vive aquí, no en el frontend.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/workflows/backend-workflows" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Backend workflows</a><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/workflows/backend-workflows/scheduled-workflows" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Scheduled workflows</a><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/workflows/backend-workflows/recursive-workflows" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Recursive workflows</a></div>
+      <div class="section-tags">
+        <span class="tag tag-scalability">Escalabilidad</span>
+        <span class="tag tag-security">Seguridad</span>
+        <span class="tag tag-performance">Performance</span>
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Cuándo y cómo usarlos</div>
+          <ul class="gb-list">
+            <li>Todo procesamiento pesado: emails masivos, reportes, importación CSV</li>
+            <li>Lógica crítica de negocio que no debe depender del browser</li>
+            <li>Operaciones que deben completarse aunque el usuario cierre la pestaña</li>
+            <li>Integrar webhooks de servicios externos</li>
+            <li>Tareas programadas: limpieza semanal, reportes mensuales</li>
+            <li>Usar "Schedule on list" sobre loops recursivos cuando sea posible</li>
+            <li>Coloca condiciones baratas PRIMERO (yes/no > Do a search for)</li>
+            <li>Requiere autenticación en todos los workflows públicos</li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Errores de backend</div>
+          <ul class="gb-list">
+            <li>Exponer workflows públicos sin autenticación</li>
+            <li>Condiciones costosas (búsquedas) antes de condiciones baratas</li>
+            <li>Make changes to a list en listas de miles de registros sin Schedule on List</li>
+            <li>Workflows de test/debug expuestos como API pública en producción</li>
+            <li>Duplicar la misma lógica en 3 workflows distintos</li>
+            <li>No manejar errores ni casos edge</li>
+          </ul>
+        </div>
+      </div>
+      <div class="code-block">
+<span class="cm">-- ✓ Condiciones de menor a mayor costo</span>
+<span class="ck">Condición 1:</span> Current User's role = <span class="cv">Admin</span>      <span class="cm">← barato: campo yes/no</span>
+<span class="ck">Condición 2:</span> Current User's plan ≠ <span class="cv">Free</span>      <span class="cm">← barato: Option Set</span>
+<span class="ck">Condición 3:</span> <span class="co">Do a search for</span> Orders...   <span class="cm">← costoso: va al final</span>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: API CONNECTOR
+         ======================================================== -->
+    <section id="sec-api" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">13</span>
+        <div class="section-header-text">
+          <h2>API Connector</h2>
+          <p>Integra servicios externos correctamente: seguro, eficiente y mantenible.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/integrations/api/the-api-connector" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>API Connector</a><a class="source-ref" href="https://manual.bubble.io/help-guides/integrations/api/the-api-connector/authentication" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Authentication</a><a class="source-ref" href="https://manual.bubble.io/help-guides/integrations/api/the-api-connector/api-connector-security" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>API Connector security</a></div>
+      <div class="section-tags">
+        <span class="tag tag-security">Seguridad</span>
+        <span class="tag tag-performance">Performance</span>
+      </div>
+      <div class="callout danger">
+        <strong>Las API keys nunca van en el código del cliente</strong>
+        Todo lo que esté marcado como "client-side" es visible en el HTML/JS del browser. Usa siempre Variables de Entorno en Settings y marca las llamadas con datos sensibles como "Action" (server-side).
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Configuración correcta</div>
+          <ul class="gb-list">
+            <li>API keys en Variables de Entorno (Settings → General)</li>
+            <li>"Action" para llamadas que envían datos sensibles</li>
+            <li>"Data" para llamadas de lectura pública</li>
+            <li>Cachea respuestas en tu DB cuando no necesitas tiempo real</li>
+            <li>Usa webhooks: el servicio empuja, Bubble no hace polling</li>
+            <li>Llama APIs pesadas desde Backend Workflows</li>
+            <li>Nombra cada call: "Stripe – Create Payment Intent"</li>
+            <li>Maneja siempre los casos de error de la API</li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Errores comunes</div>
+          <ul class="gb-list">
+            <li>API keys hardcodeadas directamente en el API Connector</li>
+            <li>Polling cada X segundos desde el frontend</li>
+            <li>Llamadas en cadena sincrónica sin manejo de error</li>
+            <li>No verificar rate limits del servicio externo</li>
+            <li>Mezclar credenciales de staging y producción</li>
+            <li>No nombrar los API calls (todos se llaman "New API Call")</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: PLUGINS
+         ======================================================== -->
+    <section id="sec-plugins" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">14</span>
+        <div class="section-header-text">
+          <h2>Plugins</h2>
+          <p>Cada plugin que instalas tiene un costo real en tiempo de carga. Sé quirúrgico.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/integrations/plugins" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Plugins overview</a><a class="source-ref" href="https://manual.bubble.io/account-and-marketplace/building-plugins" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Building plugins</a></div>
+      <div class="section-tags">
+        <span class="tag tag-performance">Performance</span>
+      </div>
+      <div class="callout gold">
+        <strong>Diagnóstico rápido</strong>
+        Desactiva plugins uno por uno en modo incógnito y mide el tiempo de carga con DevTools. Un desarrollador redujo su load time de 5s a 1s solo eliminando plugins que no usaba activamente.
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Gestión sana de plugins</div>
+          <ul class="gb-list">
+            <li>Instala SOLO lo que usas activamente ahora</li>
+            <li>Desinstala plugins que dejaste de usar</li>
+            <li>Prefiere funcionalidad nativa de Bubble sobre plugins</li>
+            <li>Revisa fecha de última actualización antes de instalar</li>
+            <li>Mide el impacto en performance al instalar cualquier plugin nuevo</li>
+            <li>Usa plugins de autores conocidos de la comunidad</li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Malas prácticas</div>
+          <ul class="gb-list">
+            <li>Instalar plugins "por si acaso los necesito"</li>
+            <li>2 plugins que hacen lo mismo (ej: dos de mapas)</li>
+            <li>Plugins que cargan librerías JS pesadas en cada página</li>
+            <li>Plugins desactualizados o abandonados para funcionalidad crítica</li>
+            <li>No verificar si el plugin hace llamadas externas al cargar la página</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: SETTINGS / CONFIGURACIÓN
+         ======================================================== -->
+    <section id="sec-settings" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">15</span>
+        <div class="section-header-text">
+          <h2>Configuraciones del Proyecto</h2>
+          <p>Las configuraciones globales que definen seguridad, infraestructura y colaboración.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/core-resources/application-settings" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Application settings</a><a class="source-ref" href="https://manual.bubble.io/help-guides/security" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Security settings</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/version-control" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Version control</a></div>
+      <div class="section-tags">
+        <span class="tag tag-security">Seguridad</span>
+        <span class="tag tag-scalability">Infraestructura</span>
+      </div>
+      <div class="gb-grid">
+        <div class="gb-card good">
+          <div class="gb-label">✓ Configuración correcta</div>
+          <ul class="gb-list">
+            <li>HTTPS habilitado siempre, incluso en development</li>
+            <li>Dominio personalizado configurado antes de lanzar</li>
+            <li>2FA activado en tu cuenta de Bubble</li>
+            <li>Variables de entorno para todas las API keys</li>
+            <li>Version Control: trabaja en Development, deploya conscientemente a Live</li>
+            <li>Colaboradores con acceso mínimo necesario</li>
+            <li>Notificaciones de workload configuradas</li>
+            <li>Política de contraseñas fuertes para usuarios</li>
+            <li>Configura el dominio de envío de emails (evita spam)</li>
+            <li>Backups: entiende cómo restaurarlos antes de necesitarlos</li>
+          </ul>
+        </div>
+        <div class="gb-card bad">
+          <div class="gb-label">✗ Errores de configuración</div>
+          <ul class="gb-list">
+            <li>Desarrollar y hacer cambios directamente en Live</li>
+            <li>Data API expuesta sin restricciones de autenticación</li>
+            <li>Compartir credenciales de cuenta en lugar de usar roles</li>
+            <li>No configurar el dominio de email (mensajes van a spam)</li>
+            <li>Ignorar alertas de workload hasta que la app falla</li>
+            <li>No probar el proceso de restore de backup</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: PERFORMANCE
+         ======================================================== -->
+    <section id="sec-performance" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">16</span>
+        <div class="section-header-text">
+          <h2>Performance y Workload</h2>
+          <p>Cómo construir apps Bubble que se sienten rápidas y no queman workload units innecesariamente.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/performance-and-scaling" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Performance y scaling</a><a class="source-ref" href="https://manual.bubble.io/help-guides/workload" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Workload</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/performance-and-scaling/notes-on-queries" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Notes on queries</a></div>
+      <div class="section-tags">
+        <span class="tag tag-performance">Performance</span>
+        <span class="tag tag-scalability">Escalabilidad</span>
+      </div>
+
+      <div class="phase-steps">
+        <div class="phase-step open">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-amber">→</div>
+            <div>
+              <div class="phase-step-title">Frontend: Reducir el tiempo de carga inicial</div>
+              <div class="phase-step-subtitle">Lo que el usuario siente en los primeros 3 segundos</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-card info">
+              <div class="gb-label">→ Técnicas de carga lazy</div>
+              <ul class="gb-list">
+                <li>Elementos ocultos al inicio: deja el Data Source vacío hasta que sean visibles</li>
+                <li>Usa condición "When Group is visible" para cargar data de grupos ocultos</li>
+                <li>Carga el contenido "above the fold" primero, el resto en segundo plano</li>
+                <li>Invisible elements con data sources activos CONSUMEN workload: desactívalos con condiciones</li>
+                <li>Elimina plugins no usados (pueden quitar hasta 4s de load time)</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-amber">→</div>
+            <div>
+              <div class="phase-step-title">Backend: Optimizar el consumo de Workload Units</div>
+              <div class="phase-step-subtitle">WU = dinero. Cada búsqueda, acción y workflow los consume.</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Ahorra WU</div>
+                <ul class="gb-list">
+                  <li>Constraints en búsquedas en lugar de :filtered</li>
+                  <li>Custom States para operaciones de UI (0 WU)</li>
+                  <li>"Schedule API Workflow on a list" sobre loops recursivos</li>
+                  <li>Condiciones baratas primero en backend workflows</li>
+                  <li>Cachea resultados de APIs externas en la DB</li>
+                  <li>Pagina resultados: cargas 20 en lugar de 2,000</li>
+                </ul>
+              </div>
+              <div class="gb-card bad">
+                <div class="gb-label">✗ Quema WU innecesariamente</div>
+                <ul class="gb-list">
+                  <li>:filtered en listas grandes</li>
+                  <li>Polling a APIs externas cada pocos segundos</li>
+                  <li>Chained queries profundos sin límites</li>
+                  <li>Make changes to a list de 10,000 registros sin schedule</li>
+                  <li>Elementos ocultos con data sources activos</li>
+                  <li>Búsquedas repetidas para el mismo dato</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-amber">→</div>
+            <div>
+              <div class="phase-step-title">Herramientas de monitoreo</div>
+              <div class="phase-step-subtitle">No puedes optimizar lo que no mides</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-card info">
+              <div class="gb-label">→ Dónde mirar</div>
+              <ul class="gb-list">
+                <li><strong>App Metrics Dashboard:</strong> cuáles workflows consumen más WU</li>
+                <li><strong>Server Logs:</strong> feed en tiempo real de actividad y errores</li>
+                <li><strong>Debugger paso a paso:</strong> valores exactos en cada paso de un workflow</li>
+                <li><strong>DevTools del browser:</strong> Network tab para ver qué llama Bubble al servidor</li>
+                <li><strong>Google PageSpeed Insights:</strong> tiempo de carga desde perspectiva externa</li>
+                <li><strong>Modo incógnito:</strong> simula usuario nuevo sin cache</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: LÍMITES DE BUBBLE
+         ======================================================== -->
+    <section id="sec-limits" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">17</span>
+        <div class="section-header-text">
+          <h2>Límites de Bubble — Cuándo complementar o migrar</h2>
+          <p>Bubble es poderoso pero tiene límites reales. Reconocerlos antes de invertir meses en construcción te ahorra mucho dolor.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/performance-and-scaling/hard-limits" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Hard limits</a><a class="source-ref" href="https://manual.bubble.io/help-guides/workload" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Workload</a><a class="source-ref" href="https://manual.bubble.io/help-guides/infrastructure" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Infrastructure</a></div>
+      <div class="section-tags">
+        <span class="tag tag-limits">Límites</span>
+        <span class="tag tag-scalability">Escalabilidad</span>
+      </div>
+
+      <div class="callout purple">
+        <strong>Filosofía correcta sobre los límites</strong>
+        Bubble no es la herramienta perfecta para todo. Usarlo donde brilla y complementarlo o reemplazarlo donde no, es señal de un arquitecto maduro, no de fracaso.
+      </div>
+
+      <div class="limits-grid">
+
+        <div class="limit-card">
+          <h4>🔴 Lógica de negocio extremadamente compleja</h4>
+          <div class="limit-trigger">Señal: tus backend workflows tienen más de 50 pasos, condiciones anidadas, o lógica que Bubble no puede expresar visualmente con claridad</div>
+          <p class="body-text" style="font-size:12.5px; margin-bottom:10px">Bubble no es un lenguaje de programación completo. Para algoritmos complejos, transformaciones de datos sofisticadas o lógica con muchas aristas, el editor visual se vuelve inmanejable.</p>
+          <div class="limit-alts">
+            <span class="limit-alt alt-complement">Complemento: Xano (backend as a service)</span>
+            <span class="limit-alt alt-complement">Complemento: Supabase Edge Functions</span>
+            <span class="limit-alt alt-complement">Complemento: AWS Lambda</span>
+            <span class="limit-alt alt-migrate">Migrar: Next.js + Prisma para apps muy complejas</span>
+          </div>
+        </div>
+
+        <div class="limit-card">
+          <h4>🔴 Tiempo real (WebSockets, live updates)</h4>
+          <div class="limit-trigger">Señal: necesitas que múltiples usuarios vean cambios instantáneos sin recargar (chat en vivo, dashboards en tiempo real, juegos)</div>
+          <p class="body-text" style="font-size:12.5px; margin-bottom:10px">Bubble no tiene soporte nativo de WebSockets. Las actualizaciones se hacen por polling o por recarga, lo que genera latencia y consumo de WU alto.</p>
+          <div class="limit-alts">
+            <span class="limit-alt alt-complement">Complemento: Plugin Pusher (WebSockets)</span>
+            <span class="limit-alt alt-complement">Complemento: Ably (real-time)</span>
+            <span class="limit-alt alt-migrate">Migrar: Next.js + Socket.io para chat nativo</span>
+          </div>
+        </div>
+
+        <div class="limit-card">
+          <h4>🔴 Volumen masivo de datos (&gt;500k registros activos)</h4>
+          <div class="limit-trigger">Señal: las búsquedas se vuelven lentas, los repeating groups tardan mucho, los backend workflows de listas de miles de registros consumen WU masivos</div>
+          <p class="body-text" style="font-size:12.5px; margin-bottom:10px">La base de datos de Bubble no tiene índices personalizados ni capacidades de query avanzadas como SQL. Con volúmenes altos, el rendimiento degrada significativamente.</p>
+          <div class="limit-alts">
+            <span class="limit-alt alt-complement">Complemento: Xano como base de datos principal</span>
+            <span class="limit-alt alt-complement">Complemento: Supabase (PostgreSQL)</span>
+            <span class="limit-alt alt-complement">Complemento: Algolia para búsqueda full-text</span>
+            <span class="limit-alt alt-migrate">Migrar: Next.js + PostgreSQL para escala masiva</span>
+          </div>
+        </div>
+
+        <div class="limit-card">
+          <h4>🟡 SEO avanzado y Server-Side Rendering</h4>
+          <div class="limit-trigger">Señal: tu app requiere indexación perfecta en Google, Open Graph dinámico por página, o tiempo de first paint crítico para SEO</div>
+          <p class="body-text" style="font-size:12.5px; margin-bottom:10px">Bubble genera apps SPA (Single Page Application). El SEO es limitado comparado con apps con verdadero Server-Side Rendering. Funciona para SEO básico, no para estrategias avanzadas.</p>
+          <div class="limit-alts">
+            <span class="limit-alt alt-complement">Complemento: Blog en Webflow o Ghost para contenido SEO</span>
+            <span class="limit-alt alt-migrate">Migrar: Next.js con SSR/SSG para SEO crítico</span>
+          </div>
+        </div>
+
+        <div class="limit-card">
+          <h4>🟡 Apps nativas móviles con acceso a hardware</h4>
+          <div class="limit-trigger">Señal: necesitas acceso profundo a GPS en background, notificaciones push nativas, Bluetooth, NFC, cámara avanzada o sensores</div>
+          <p class="body-text" style="font-size:12.5px; margin-bottom:10px">Bubble tiene soporte de apps nativas iOS/Android vía Bubble Native, pero el acceso a hardware del dispositivo es limitado comparado con desarrollo nativo o React Native.</p>
+          <div class="limit-alts">
+            <span class="limit-alt alt-complement">Complemento: Bubble para web + React Native para móvil</span>
+            <span class="limit-alt alt-migrate">Migrar: Flutter para apps móviles hardware-intensivas</span>
+          </div>
+        </div>
+
+        <div class="limit-card">
+          <h4>🟡 Procesamiento de archivos y multimedia</h4>
+          <div class="limit-trigger">Señal: necesitas transcoding de video, procesamiento de imágenes en masa, análisis de PDFs complejos o generación de documentos</div>
+          <p class="body-text" style="font-size:12.5px; margin-bottom:10px">Bubble puede almacenar archivos pero no tiene capacidades de procesamiento de media avanzadas. Para esto necesitas servicios especializados.</p>
+          <div class="limit-alts">
+            <span class="limit-alt alt-complement">Complemento: Cloudinary (imágenes/video)</span>
+            <span class="limit-alt alt-complement">Complemento: AWS S3 + Lambda para procesamiento</span>
+            <span class="limit-alt alt-complement">Complemento: PDF.co para documentos</span>
+          </div>
+        </div>
+
+        <div class="limit-card">
+          <h4>🟡 Control total del stack y vendor lock-in</h4>
+          <div class="limit-trigger">Señal: tu cliente quiere poseer la infraestructura, necesitas self-hosting, o el negocio no puede depender de un tercero para operar</div>
+          <p class="body-text" style="font-size:12.5px; margin-bottom:10px">Con Bubble, el código generado no es exportable ni portable. Si Bubble sube precios, cambia términos o tiene downtime, tu app se ve afectada sin alternativa.</p>
+          <div class="limit-alts">
+            <span class="limit-alt alt-migrate">Migrar: Next.js + Vercel (exportable, open source)</span>
+            <span class="limit-alt alt-migrate">Migrar: Django / Rails para self-hosting total</span>
+          </div>
+        </div>
+
+        <div class="limit-card">
+          <h4>🟢 Dónde Bubble es imbatible</h4>
+          <div class="limit-trigger">Úsalo con confianza para estos casos</div>
+          <p class="body-text" style="font-size:12.5px; margin-bottom:10px"></p>
+          <div class="limit-alts">
+            <span class="limit-alt alt-complement">MVPs y validación de producto rápida</span>
+            <span class="limit-alt alt-complement">SaaS B2B con workflows de negocio complejos</span>
+            <span class="limit-alt alt-complement">Marketplaces y plataformas de 2 lados</span>
+            <span class="limit-alt alt-complement">Herramientas internas y portales admin</span>
+            <span class="limit-alt alt-complement">Apps CRUD con autenticación y roles</span>
+            <span class="limit-alt alt-complement">Prototipado rápido con datos reales</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: RESPONSIVE DESIGN
+         ======================================================== -->
+    <section id="sec-responsive" class="section-block" style="display:none">
+      <div class="page-hero">
+        <div class="pre-label">Calidad y Equipo — Diseño responsivo</div>
+        <h1>Responsive Design</h1>
+        <p class="hero-desc">Bubble usa un motor responsivo basado en Flexbox. Cada página ajusta su layout según el ancho de pantalla. Diseñar bien desde el principio evita rework costoso y garantiza una experiencia consistente en móvil, tablet y desktop.</p>
+        <div class="hero-chips">
+          <span class="chip">Mobile-first</span>
+          <span class="chip">Desktop</span>
+          <span class="chip">Flexbox</span>
+          <span class="chip">Breakpoints</span>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-number">19</span>
+        <div class="section-header-text">
+          <h2>Motor responsivo de Bubble</h2>
+          <p>El responsive engine de Bubble es una capa visual sobre Flexbox. Los elementos se organizan en jerarquías padre-hijo y cada contenedor controla cómo sus hijos se comportan al cambiar el ancho de pantalla.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/design/responsive-design" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Responsive design</a><a class="source-ref" href="https://manual.bubble.io/help-guides/design/responsive-design/building-responsive-pages" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Building responsive pages</a><a class="source-ref" href="https://manual.bubble.io/core-resources/elements/responsive-properties" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Responsive properties</a></div>
+
+      <div class="section-tags">
+        <span class="tag tag-dx">UX</span>
+        <span class="tag tag-performance">Performance</span>
+      </div>
+
+      <div class="phase-steps">
+
+        <div class="phase-step open">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-blue">1</div>
+            <div>
+              <div class="phase-step-title">Diseña de desktop a mobile (top-down)</div>
+              <div class="phase-step-subtitle">Empieza en pantalla ancha, luego adapta a móvil con breakpoints</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">El flujo correcto es: diseña el layout para pantalla grande primero, luego usa el Responsive Viewer para ajustar los breakpoints para pantallas más pequeñas.</p>
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Buenas prácticas</div>
+                <ul class="gb-list">
+                  <li>Usa <span class="inline-code">min/max width</span> en contenedores en vez de anchos fijos</li>
+                  <li>Define breakpoints centralizados en Settings → Styles para cambiar toda la app desde un solo lugar</li>
+                  <li>Usa <span class="inline-code">Fit width to content</span> y <span class="inline-code">Fit height to content</span> en elementos de texto para que crezcan dinámicamente</li>
+                  <li>Agrupa elementos en contenedores antes de configurar responsive behavior</li>
+                  <li>Prueba en Chrome DevTools con Device Mode para simular móvil durante el desarrollo</li>
+                  <li>Usa columnas que colapsan a fila en mobile (Row → Column layout shift en breakpoint)</li>
+                </ul>
+              </div>
+              <div class="gb-card bad">
+                <div class="gb-label">✗ Errores comunes</div>
+                <ul class="gb-list">
+                  <li>Usar anchos fijos en píxeles en elementos principales — rompen en mobile</li>
+                  <li>No agrupar elementos en contenedores — sin grupo padre no hay responsive</li>
+                  <li>Ignorar el Responsive Viewer y solo testear en live</li>
+                  <li>Elementos que se superponen en mobile por falta de configuración de orden</li>
+                  <li>Textos que no reducen su tamaño de fuente en móvil</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-green">2</div>
+            <div>
+              <div class="phase-step-title">Visibilidad condicional por dispositivo</div>
+              <div class="phase-step-subtitle">Muestra elementos distintos según el ancho de pantalla</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Usa condiciones en elementos para ocultarlos o mostrarlos según el tamaño de pantalla actual. El criterio es <span class="inline-code">Current page width &lt; 768</span> para mobile.</p>
+            <div class="callout info">
+              <strong>→ Patrón recomendado: Nav mobile vs desktop</strong>
+              Crea dos versiones del menú de navegación: una para desktop (horizontal) y otra para mobile (hamburger). Usa condiciones de visibilidad para alternar entre ellas según el breakpoint. Así evitas intentar hacer un solo nav que funcione en ambos — generalmente resulta en compromiso de calidad en los dos.
+            </div>
+            <div class="callout gold">
+              <strong>⚠ Cuidado con elementos ocultos y carga de datos</strong>
+              Elementos visibles="No" por condición de breakpoint aún cargan sus datos. Si tu nav desktop tiene un Repeating Group, este ejecuta queries aunque el usuario esté en mobile. Usa la propiedad "This element is visible on page load = No" + "Show/Hide" en workflow para datos que solo necesitas en cierto breakpoint.
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-amber">3</div>
+            <div>
+              <div class="phase-step-title">Usar Reusable Elements para componentes responsivos</div>
+              <div class="phase-step-subtitle">Los Reusables mantienen consistencia responsiva en todas las páginas</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Cuando un componente responsivo está bien configurado en un Reusable Element, cualquier página que lo use hereda ese comportamiento automáticamente. Esto significa que el trabajo de responsive design se hace una vez.</p>
+            <div class="gb-card good">
+              <div class="gb-label">✓ Componentes que siempre deben ser Reusables responsivos</div>
+              <ul class="gb-list">
+                <li>Header / navbar (con sus variantes mobile y desktop)</li>
+                <li>Footer</li>
+                <li>Cards de producto, usuario o contenido</li>
+                <li>Modales y popups</li>
+                <li>Sidebars y drawers</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: TESTING Y DEBUGGING
+         ======================================================== -->
+    <section id="sec-testing" class="section-block" style="display:none">
+      <div class="page-hero">
+        <div class="pre-label">Calidad y Equipo — Pruebas</div>
+        <h1>Testing y Debugging</h1>
+        <p class="hero-desc">Bubble separa Development y Live en ambientes completamente independientes con bases de datos distintas. Nunca modifiques Live directamente. El debugger integrado te permite inspeccionar cada paso de un workflow en tiempo real.</p>
+        <div class="hero-chips">
+          <span class="chip">Testing</span>
+          <span class="chip">Debugger</span>
+          <span class="chip">Server Logs</span>
+          <span class="chip">Run as User</span>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-number">20</span>
+        <div class="section-header-text">
+          <h2>Estrategia de testing en Bubble</h2>
+          <p>Testing es probar que la app funciona. Debugging es encontrar la causa raíz cuando no lo hace. Ambas disciplinas requieren un proceso sistemático.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/testing-and-debugging/the-basics" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Intro a testing y debugging</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/testing-and-debugging/using-the-debugger" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>El debugger</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/testing-and-debugging/using-server-logs" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Server logs</a></div>
+
+      <div class="phase-steps">
+
+        <div class="phase-step open">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-blue">1</div>
+            <div>
+              <div class="phase-step-title">Testing sistemático antes de cada deploy</div>
+              <div class="phase-step-subtitle">Planifica, documenta y ejecuta — no improvises</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Protocolo de testing</div>
+                <ul class="gb-list">
+                  <li>Llena la base de datos Development con datos de prueba realistas antes de testear</li>
+                  <li>Prueba la app como <strong>cada tipo de usuario</strong>: usa "Run as" en el Data tab para logearte como un usuario específico</li>
+                  <li>Prueba en múltiples resoluciones con Chrome DevTools → Device Mode</li>
+                  <li>Throttlea la conexión a 3G para detectar problemas de carga</li>
+                  <li>Documenta los pasos exactos para reproducir cada bug que encuentres</li>
+                  <li>Toma notas de bugs secundarios para revisarlos después — no pierdas el foco</li>
+                </ul>
+              </div>
+              <div class="gb-card warn">
+                <div class="gb-label">⚠ Qué testear siempre</div>
+                <ul class="gb-list">
+                  <li>Flujo de registro, login y reset de contraseña</li>
+                  <li>Todos los roles de usuario y sus permisos</li>
+                  <li>Privacy rules — muchos bugs son datos que no aparecen por reglas mal configuradas</li>
+                  <li>Workflows críticos con datos reales (pagos, creación de registros)</li>
+                  <li>App en mobile y tablet</li>
+                  <li>Emails enviados (verifica carpeta spam también)</li>
+                </ul>
+              </div>
+            </div>
+            <div class="callout danger">
+              <strong>Nunca trabajes directo en Live</strong>
+              Siempre desarrolla y testea en Development. Solo despliega a Live cuando el testing esté completo. Los ambientes tienen bases de datos independientes — los cambios en Development no afectan a tus usuarios reales.
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-green">2</div>
+            <div>
+              <div class="phase-step-title">El Debugger — tu herramienta principal</div>
+              <div class="phase-step-subtitle">Inspecciona cada paso de un workflow en tiempo real</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">El debugger se activa automáticamente al hacer Preview. Aparece como una barra en la parte inferior de la pantalla. Tiene tres modos:</p>
+            <div class="gb-grid">
+              <div class="gb-card info">
+                <div class="gb-label">→ Modos del Debugger</div>
+                <ul class="gb-list">
+                  <li><strong>Normal:</strong> workflows corren sin interrupción</li>
+                  <li><strong>Slow:</strong> pausa de 1 segundo entre cada acción — útil para seguir el flujo visualmente</li>
+                  <li><strong>Step-by-step:</strong> tú controlas el avance — el modo más poderoso para debugging profundo</li>
+                </ul>
+              </div>
+              <div class="gb-card good">
+                <div class="gb-label">✓ Uso efectivo del Debugger</div>
+                <ul class="gb-list">
+                  <li>Usa <strong>Step-by-step</strong> para inspeccionar el valor exacto de cada campo en cada acción</li>
+                  <li>Haz clic en cualquier valor para trazarlo hasta su fuente de datos</li>
+                  <li>Agrega <strong>Breakpoints</strong> en eventos o acciones específicas para no pausar en cada paso</li>
+                  <li>Inspecciona elementos en el lado derecho del debugger para ver sus condiciones y valores actuales</li>
+                  <li>El debugger solo funciona en Development — nunca afecta a Live</li>
+                </ul>
+              </div>
+            </div>
+            <div class="callout info">
+              <strong>→ Desactivar el debugger</strong>
+              Agrega <span class="inline-code">?debug_mode=false</span> a la URL o simplemente elimina el parámetro <span class="inline-code">debug_mode</span>. También puedes activarlo manualmente añadiendo <span class="inline-code">?debug_mode=true</span> a cualquier URL de tu app en Development.
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-amber">3</div>
+            <div>
+              <div class="phase-step-title">Server Logs — debugging de backend</div>
+              <div class="phase-step-subtitle">Para Backend Workflows, API calls y errores de servidor</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Los Server Logs están en el tab Logs del editor. Muestran la ejecución de todos los Backend Workflows, incluyendo errores, valores retornados y tiempo de ejecución.</p>
+            <div class="gb-card info">
+              <div class="gb-label">→ Qué encontrarás en Server Logs</div>
+              <ul class="gb-list">
+                <li>Ejecuciones de Backend Workflows y sus resultados</li>
+                <li>Llamadas a APIs externas y sus respuestas</li>
+                <li>Errores de workflows con stack trace</li>
+                <li>Workflows programados (Scheduled) y cuándo corrieron</li>
+                <li>Workflows recursivos y su profundidad de ejecución</li>
+              </ul>
+            </div>
+            <div class="callout gold">
+              <strong>⚠ Privacy Rules como causa raíz #1 de bugs</strong>
+              Si datos no aparecen o workflows fallan silenciosamente, revisa primero las Privacy Rules del tipo de dato involucrado. Las reglas aplican a elementos, workflows Y condiciones — en todos lados. Temporalmente deshabilita una regla para confirmar si es la causa del problema.
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-purple">4</div>
+            <div>
+              <div class="phase-step-title">Debugging sistemático</div>
+              <div class="phase-step-subtitle">Un proceso reproducible es la base de todo buen debugging</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-card info">
+              <div class="gb-label">→ Proceso de debugging paso a paso</div>
+              <ul class="gb-list">
+                <li><strong>1. Reproduce el bug de forma consistente</strong> — si no puedes reproducirlo, no puedes arreglarlo</li>
+                <li><strong>2. Recopila contexto</strong> — ¿qué usuario? ¿qué browser? ¿ad blockers? ¿pasos exactos?</li>
+                <li><strong>3. Aísla la causa</strong> — un problema a la vez, no asumas múltiples causas simultáneas</li>
+                <li><strong>4. Verifica el fix</strong> — confirma que el cambio resolvió el problema antes de continuar</li>
+                <li><strong>5. Toma notas</strong> — documenta bugs secundarios encontrados para después</li>
+                <li><strong>6. Toma un descanso</strong> — bugs difíciles a veces se resuelven con perspectiva fresca</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: TRABAJO EN EQUIPO
+         ======================================================== -->
+    <section id="sec-teamwork" class="section-block" style="display:none">
+      <div class="page-hero">
+        <div class="pre-label">Calidad y Equipo — Colaboración</div>
+        <h1>Trabajo en equipo</h1>
+        <p class="hero-desc">Bubble permite múltiples colaboradores con niveles de acceso granulares. El sistema de Version Control con branches permite que equipos trabajen en features paralelas sin bloquearse mutuamente. La regla de oro: nunca trabajar directo en el Main branch.</p>
+        <div class="hero-chips">
+          <span class="chip">Colaboradores</span>
+          <span class="chip">Branches</span>
+          <span class="chip">Merge</span>
+          <span class="chip">Permisos</span>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-number">21</span>
+        <div class="section-header-text">
+          <h2>Colaboradores y permisos</h2>
+          <p>Cada colaborador tiene acceso granular a App, Data, Logs y si solo puede tocar Development o también Live.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/collaboration" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Collaborators</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/version-control" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Version control</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/version-control/best-practices" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Best practices: Version control</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/commenting" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Commenting</a></div>
+
+      <div class="phase-steps">
+
+        <div class="phase-step open">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-blue">1</div>
+            <div>
+              <div class="phase-step-title">Gestión segura de colaboradores</div>
+              <div class="phase-step-subtitle">Principio de mínimo privilegio: solo lo que necesitan para hacer su trabajo</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Buenas prácticas de acceso</div>
+                <ul class="gb-list">
+                  <li>No dar acceso más amplio del necesario — principio de mínimo privilegio</li>
+                  <li>Marcar <strong>"Only Development"</strong> para desarrolladores — rara vez necesitan tocar Live</li>
+                  <li>Dar acceso a Data solo si es necesario para su rol — los logs pueden exponer datos sensibles de usuarios reales</li>
+                  <li>Eliminar colaboradores cuando terminen su trabajo — pueden ser reagregados después</li>
+                  <li>Solo dar acceso a Live database cuando sea estrictamente necesario para debuggear</li>
+                </ul>
+              </div>
+              <div class="gb-card info">
+                <div class="gb-label">→ Niveles de acceso disponibles</div>
+                <ul class="gb-list">
+                  <li><strong>Admin:</strong> acceso total excepto billing — igual que el owner</li>
+                  <li><strong>App → View and edit:</strong> puede editar la app</li>
+                  <li><strong>App → View only:</strong> solo visualiza, no edita</li>
+                  <li><strong>Data → View and edit:</strong> acceso total a la base de datos</li>
+                  <li><strong>Data → View and run as:</strong> puede ver datos y usar "Run as" para debugging</li>
+                  <li><strong>Logs → View and query:</strong> acceso a Server Logs</li>
+                  <li><strong>Only Development:</strong> no puede ver ni afectar el ambiente Live</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-green">2</div>
+            <div>
+              <div class="phase-step-title">Version Control con Branches</div>
+              <div class="phase-step-subtitle">El sistema de branches permite trabajo paralelo sin conflictos</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Bubble tiene dos ambientes siempre: Development y Live. El sistema de branches permite dividir Development en múltiples ramas paralelas para features o bugfixes independientes.</p>
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Best practices de branches (del manual oficial)</div>
+                <ul class="gb-list">
+                  <li><strong>Main branch = launching pad:</strong> solo código listo para deploy. Nunca desarrollo activo en Main</li>
+                  <li>Todo el trabajo va en child branches — se mergea a Main solo cuando está completo y testeado</li>
+                  <li>Antes de mergear un child a su parent, primero mergea el parent al child → testea → luego mergea hacia arriba</li>
+                  <li>Elimina branches que ya cumplieron su propósito — mantén el árbol limpio</li>
+                  <li>Usa el <strong>Hotfix branch</strong> para fixes urgentes en producción que bypasean el flujo normal</li>
+                </ul>
+              </div>
+              <div class="gb-card info">
+                <div class="gb-label">→ Flujo recomendado para features</div>
+                <ul class="gb-list">
+                  <li>1. Crea branch <span class="inline-code">feature/nombre-feature</span> desde Main</li>
+                  <li>2. Desarrolla y testea en el feature branch</li>
+                  <li>3. Sync con Main (mergea Main → feature branch)</li>
+                  <li>4. Testea que no haya conflictos en el feature branch</li>
+                  <li>5. Mergea feature branch → Main</li>
+                  <li>6. Deploy Main → Live</li>
+                  <li>7. Elimina el feature branch</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-amber">3</div>
+            <div>
+              <div class="phase-step-title">Commenting y documentación en el editor</div>
+              <div class="phase-step-subtitle">Deja notas en el editor para tu equipo y para tu yo futuro</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Bubble permite agregar comentarios directamente sobre elementos y workflows en el editor. Úsalos para documentar decisiones de arquitectura, workarounds no obvios o TODOs pendientes.</p>
+            <div class="gb-card good">
+              <div class="gb-label">✓ Cómo documentar bien en Bubble</div>
+              <ul class="gb-list">
+                <li>Agrega comentarios en elementos con lógica compleja o no obvia</li>
+                <li>Documenta el "por qué" de decisiones de arquitectura, no solo el "qué"</li>
+                <li>Usa el campo "Note" en workflows para explicar el propósito del workflow</li>
+                <li>Mantén un documento externo (Notion, Google Doc) con el modelo de datos y arquitectura general</li>
+                <li>Documenta todas las integraciones externas: qué API, para qué, credenciales donde están</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-teal">4</div>
+            <div>
+              <div class="phase-step-title">Multi-user editing y prevención de conflictos</div>
+              <div class="phase-step-subtitle">Cuando dos personas editan al mismo tiempo</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Bubble muestra el cursor de otros editores en tiempo real para evitar que dos personas modifiquen el mismo elemento simultáneamente. Puedes togglear esta opción en Settings → Collaboration.</p>
+            <div class="callout gold">
+              <strong>⚠ Regla de equipo fundamental</strong>
+              Comunica a tu equipo en qué parte de la app está trabajando cada quien antes de editar. Aunque Bubble muestra cursores, los conflictos de merge son costosos de resolver. Una convención simple como "yo tomo la página Dashboard hoy" evita la mayoría de los conflictos.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: SEO Y META TAGS
+         ======================================================== -->
+    <section id="sec-seo" class="section-block" style="display:none">
+      <div class="page-hero">
+        <div class="pre-label">Calidad y Equipo — Visibilidad</div>
+        <h1>SEO y Meta Tags</h1>
+        <p class="hero-desc">SEO solo es relevante para páginas públicas donde quieres tráfico de buscadores. Para apps SaaS privadas, es irrelevante. Para landing pages, blogs y marketplaces, es crítico. Bubble provee todas las herramientas técnicas necesarias; el contenido de calidad depende de ti.</p>
+        <div class="hero-chips">
+          <span class="chip">Search Engines</span>
+          <span class="chip">OpenGraph</span>
+          <span class="chip">Slugs</span>
+          <span class="chip">Sitemap</span>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-number">22</span>
+        <div class="section-header-text">
+          <h2>SEO técnico en Bubble</h2>
+          <p>Bubble ofrece controles de SEO a nivel de App (global) y a nivel de Página (individual). Ambos son necesarios para una estrategia completa.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/seo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>SEO overview</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/seo/seo-app" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>SEO: App</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/seo/seo-page" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>SEO: Page</a></div>
+
+      <div class="phase-steps">
+
+        <div class="phase-step open">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-blue">1</div>
+            <div>
+              <div class="phase-step-title">URLs limpias con Slugs</div>
+              <div class="phase-step-subtitle">La URL es el contrato entre tu app y los buscadores</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Cada página dinámica en Bubble puede tener un slug: una URL legible basada en el contenido en vez del ID interno del registro.</p>
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ URL semántica</div>
+                <ul class="gb-list">
+                  <li><span class="inline-code">/product/running-shoes</span></li>
+                  <li><span class="inline-code">/blog/how-to-build-saas</span></li>
+                  <li><span class="inline-code">/user/john-doe</span></li>
+                </ul>
+              </div>
+              <div class="gb-card bad">
+                <div class="gb-label">✗ URL con ID interno</div>
+                <ul class="gb-list">
+                  <li><span class="inline-code">/product/1676895473036x923</span></li>
+                  <li><span class="inline-code">/blog/mcakos-najsdnf</span></li>
+                  <li><span class="inline-code">/user/1234567890abcdef</span></li>
+                </ul>
+              </div>
+            </div>
+            <div class="callout gold">
+              <strong>⚠ Reglas de los slugs</strong>
+              Una vez que asignas un slug a un registro y los buscadores lo indexan, no lo cambies — para los motores de búsqueda es una URL nueva o contenido duplicado. Si debes cambiar una URL, usa una redirección 301 (Settings → SEO/metatags → 301 redirects).
+            </div>
+            <div class="callout info">
+              <strong>→ Backup field para URL</strong>
+              Configura el "Backup field for URL" en el page inspector para que si el slug está vacío, Bubble use otro campo legible (ej. el nombre del producto). Sin esto, usará el ID interno — ilegible y malo para SEO.
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-green">2</div>
+            <div>
+              <div class="phase-step-title">Metadata por página: título, descripción e imagen</div>
+              <div class="phase-step-subtitle">Cada página pública necesita metadata única</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">La metadata se configura en el inspector de cada página (haz clic en el fondo de la página). Configura estos campos para cada página pública:</p>
+            <div class="gb-grid">
+              <div class="gb-card info">
+                <div class="gb-label">→ Campos de metadata</div>
+                <ul class="gb-list">
+                  <li><strong>Page title:</strong> visible en la pestaña del browser — 50-60 caracteres</li>
+                  <li><strong>Title (for SEO/FB):</strong> OpenGraph title — para buscadores y redes sociales</li>
+                  <li><strong>Description (for SEO/FB):</strong> resumen de la página — máximo 160 caracteres</li>
+                  <li><strong>Social media image:</strong> imagen mostrada al compartir en redes — 1200×630px recomendado</li>
+                </ul>
+              </div>
+              <div class="gb-card good">
+                <div class="gb-label">✓ Para páginas dinámicas</div>
+                <ul class="gb-list">
+                  <li>Usa expresiones dinámicas: <span class="inline-code">Current page Product's name</span> como título</li>
+                  <li>El description puede combinar texto fijo + datos dinámicos del registro</li>
+                  <li>La imagen social puede venir de un campo del registro (ej. product photo)</li>
+                  <li>Esto hace que cada URL de producto/blog/etc. tenga metadata única automáticamente</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-amber">3</div>
+            <div>
+              <div class="phase-step-title">Configuración SEO a nivel de App</div>
+              <div class="phase-step-subtitle">Settings → SEO/metatags aplica a toda la app</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-card info">
+              <div class="gb-label">→ Configuraciones globales de SEO</div>
+              <ul class="gb-list">
+                <li><strong>Sitemap:</strong> Bubble genera uno automáticamente — verifica que incluya todas las páginas públicas</li>
+                <li><strong>Robots.txt:</strong> controla qué páginas los crawlers pueden indexar — bloquea páginas de admin, dashboard, etc.</li>
+                <li><strong>301 redirects:</strong> redirige URLs antiguas a nuevas cuando cambias la estructura de la app</li>
+                <li><strong>Header/body tags:</strong> para insertar scripts de analytics, structured data (JSON-LD), o canonical tags globales</li>
+                <li><strong>App title y descripción:</strong> usados como defaults cuando una página no tiene su propio metadata</li>
+              </ul>
+            </div>
+            <div class="callout info">
+              <strong>→ Robots.txt: qué bloquear siempre</strong>
+              Bloquea en robots.txt todas las páginas que no quieres en buscadores: páginas de admin, dashboard de usuarios, páginas de onboarding, reset de password, etc. Solo deja indexables las páginas públicas de marketing y contenido.
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: MANEJO DE ERRORES
+         ======================================================== -->
+    <section id="sec-errors" class="section-block" style="display:none">
+      <div class="page-hero">
+        <div class="pre-label">Calidad y Equipo — Resiliencia</div>
+        <h1>Manejo de Errores</h1>
+        <p class="hero-desc">Por defecto, Bubble muestra errores de workflow con el sistema nativo del browser — una alerta fea y genérica. El evento "An unhandled error occurs" te permite capturar errores y reaccionar con lógica propia: mostrar un mensaje amigable, loggear el error, o notificar al equipo.</p>
+        <div class="hero-chips">
+          <span class="chip">Error handling</span>
+          <span class="chip">Catch events</span>
+          <span class="chip">Logging</span>
+          <span class="chip">Resiliencia</span>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-number">23</span>
+        <div class="section-header-text">
+          <h2>Estrategia de manejo de errores</h2>
+          <p>Un manejo de errores robusto hace la diferencia entre una app profesional y una amateur. El usuario nunca debe ver un error técnico crudo.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/core-resources/events/general-events" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>General events (error handling)</a><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/workflows/events/frontend-events" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Frontend events</a><a class="source-ref" href="https://manual.bubble.io/help-guides/logic/workflows" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Workflows overview</a></div>
+
+      <div class="phase-steps">
+
+        <div class="phase-step open">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-red">1</div>
+            <div>
+              <div class="phase-step-title">El evento "An unhandled error occurs"</div>
+              <div class="phase-step-subtitle">Tu red de seguridad para errores no anticipados</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">Al colocar este evento en una página con catch = "Any workflow error", Bubble deja de mostrar los mensajes de error nativos del browser y tú controlas completamente qué sucede cuando algo falla.</p>
+            <div class="callout danger">
+              <strong>Importante: no hagas llamadas a DB o API en el error workflow</strong>
+              Si el error fue causado por un problema de red o conectividad, el mismo problema que causó el error original puede hacer fallar tu error workflow también. Mantén el error handler simple: muestra un mensaje al usuario con datos ya disponibles en el cliente.
+            </div>
+            <div class="gb-grid">
+              <div class="gb-card good">
+                <div class="gb-label">✓ Qué hacer en el error handler</div>
+                <ul class="gb-list">
+                  <li>Mostrar un popup o alert amigable al usuario</li>
+                  <li>Loggear el error en un custom state para debugging posterior</li>
+                  <li>Mostrar un botón "Reintentar" si la acción es recuperable</li>
+                  <li>Redirigir a una página de error genérica si el problema es severo</li>
+                </ul>
+              </div>
+              <div class="gb-card bad">
+                <div class="gb-label">✗ Qué NO hacer en el error handler</div>
+                <ul class="gb-list">
+                  <li>Hacer búsquedas en la base de datos</li>
+                  <li>Llamar a APIs externas para loggear</li>
+                  <li>Encadenar múltiples acciones dependientes de conectividad</li>
+                  <li>Mostrar mensajes técnicos o stack traces al usuario final</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-blue">2</div>
+            <div>
+              <div class="phase-step-title">Validación preventiva en formularios</div>
+              <div class="phase-step-subtitle">Atrapa errores antes de que sucedan con condiciones en workflows</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <p class="body-text">La mejor estrategia de manejo de errores es preventiva: valida los datos antes de ejecutar acciones críticas.</p>
+            <div class="gb-card good">
+              <div class="gb-label">✓ Validación preventiva</div>
+              <ul class="gb-list">
+                <li>Usa condiciones <span class="inline-code">Only when</span> en workflows para verificar que los datos necesarios existen antes de actuar</li>
+                <li>Muestra mensajes de validación en tiempo real en formularios (ej. "Email inválido") antes del submit</li>
+                <li>Usa el action <span class="inline-code">Display list of errors</span> nativo de Bubble para validar forms con un solo paso</li>
+                <li>Verifica permisos del usuario antes de acciones sensibles — no dependas solo de las Privacy Rules en el frontend</li>
+                <li>Para pagos: valida siempre en el backend, nunca solo en el frontend</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-amber">3</div>
+            <div>
+              <div class="phase-step-title">Manejo de errores en Backend Workflows y APIs</div>
+              <div class="phase-step-subtitle">Errores silenciosos en el backend son los más difíciles de detectar</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-grid">
+              <div class="gb-card info">
+                <div class="gb-label">→ Estrategias para backend</div>
+                <ul class="gb-list">
+                  <li>En Backend Workflows que llaman a APIs externas, maneja los casos de respuesta no-200 explícitamente</li>
+                  <li>Guarda en la base de datos un registro del error cuando un backend workflow falla en algo crítico</li>
+                  <li>Configura alertas en App Metrics para workflows con tasa de error alta</li>
+                  <li>Para workflows críticos (ej. procesamiento de pagos), considera un mecanismo de retry con backoff</li>
+                  <li>Revisa Server Logs regularmente en los primeros días después de un deploy</li>
+                </ul>
+              </div>
+              <div class="gb-card warn">
+                <div class="gb-label">⚠ Señales de alerta</div>
+                <ul class="gb-list">
+                  <li>Usuarios reportan que "algo no funcionó" sin mensaje de error visible</li>
+                  <li>Registros en la DB con campos vacíos que deberían tener datos</li>
+                  <li>Workflows scheduled que no corrieron en el tiempo esperado</li>
+                  <li>API calls que no generaron la respuesta esperada en la DB</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phase-step">
+          <div class="phase-step-header" onclick="toggleStep(this)">
+            <div class="phase-step-num num-teal">4</div>
+            <div>
+              <div class="phase-step-title">UX de errores: qué ve el usuario</div>
+              <div class="phase-step-subtitle">Los errores son inevitables — la experiencia de error puede ser buena</div>
+            </div>
+            <div class="phase-step-toggle">+</div>
+          </div>
+          <div class="phase-step-body">
+            <div class="gb-card good">
+              <div class="gb-label">✓ Diseño de mensajes de error efectivos</div>
+              <ul class="gb-list">
+                <li>Di qué pasó en lenguaje humano: "No pudimos guardar tu cambio"</li>
+                <li>Di qué puede hacer el usuario: "Intenta de nuevo en unos segundos"</li>
+                <li>Si es un error recuperable, ofrece el botón de reintento directamente en el mensaje</li>
+                <li>Si es un error de validación, señala exactamente qué campo tiene el problema</li>
+                <li>Para errores severos (app no carga), configura una página 404/500 personalizada en Settings</li>
+                <li>Nunca muestres IDs internos, stack traces o mensajes técnicos al usuario final</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================
+         SECTION: CHECKLIST PRE-LAUNCH
+         ======================================================== -->
+    <section id="sec-checklist" class="section-block" style="display:none">
+      <div class="section-header">
+        <span class="section-number">18</span>
+        <div class="section-header-text">
+          <h2>Pre-launch Checklist</h2>
+          <p>Marca cada item antes de lanzar tu app a producción. Haz clic en cada línea para marcarla.</p>
+        </div>
+      </div>
+      <div class="source-refs"><span class="source-refs-label">Fuente manual</span><a class="source-ref" href="https://manual.bubble.io/help-guides/security" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Security overview</a><a class="source-ref" href="https://manual.bubble.io/help-guides/publishing-your-app" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Publishing tu app</a><a class="source-ref" href="https://manual.bubble.io/help-guides/maintaining-an-application/performance-and-scaling" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Performance y scaling</a></div>
+
+      <div class="progress-wrap">
+        <div class="progress-label">
+          <span>Progreso del checklist</span>
+          <span id="progress-count">0 / 30 completados</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <p style="font-size:13px; color: var(--text-muted); margin-bottom:16px; font-weight:500; letter-spacing:0.05em; text-transform: uppercase; font-size: 10px;">🔴 Crítico — Seguridad</p>
+      <div class="checklist" id="checklist">
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Privacy Rules configuradas en TODOS los tipos de datos sensibles</div>
+          <span class="check-priority prio-crit">CRÍTICO</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Probé la app como usuario anónimo (modo incógnito) y no puede ver datos privados</div>
+          <span class="check-priority prio-crit">CRÍTICO</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">HTTPS habilitado en configuración del proyecto</div>
+          <span class="check-priority prio-crit">CRÍTICO</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">API keys en Variables de Entorno, NO hardcodeadas</div>
+          <span class="check-priority prio-crit">CRÍTICO</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Backend Workflows públicos requieren autenticación</div>
+          <span class="check-priority prio-crit">CRÍTICO</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Data API y Workflow API configuradas con restricciones adecuadas</div>
+          <span class="check-priority prio-crit">CRÍTICO</span>
+        </div>
+      </div>
+
+      <p style="font-size: 10px; color: var(--text-muted); margin: 20px 0 12px; font-weight:500; letter-spacing:0.05em; text-transform: uppercase;">Alto — Performance</p>
+      <div class="checklist">
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Todas las búsquedas usan Constraints, no :filtered para filtros principales</div>
+          <span class="check-priority prio-high">ALTO</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Repeating Groups paginados (máximo 50 items por página)</div>
+          <span class="check-priority prio-high">ALTO</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Plugins no utilizados desinstalados</div>
+          <span class="check-priority prio-high">ALTO</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Elementos ocultos no cargan data hasta ser necesarios</div>
+          <span class="check-priority prio-high">ALTO</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">App Metrics revisado — no hay workflows con consumo anormal de WU</div>
+          <span class="check-priority prio-high">ALTO</span>
+        </div>
+      </div>
+
+      <p style="font-size: 10px; color: var(--text-muted); margin: 20px 0 12px; font-weight:500; letter-spacing:0.05em; text-transform: uppercase;">Medio — Funcionalidad</p>
+      <div class="checklist">
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Flujo completo de registro, login y reset de contraseña probado</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Emails de la app llegan correctamente (verificar spam) con dominio configurado</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Dominio personalizado configurado y SSL verificado</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Página 404 personalizada configurada</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Todos los workflows críticos probados con datos reales</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Integración de pagos probada en modo sandbox antes de activar producción</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">App responsiva probada en móvil y tablet</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Guards de acceso en todas las páginas que requieren autenticación</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Datos de prueba eliminados de la base de datos</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+      </div>
+
+      <p style="font-size: 10px; color: var(--text-muted); margin: 20px 0 12px; font-weight:500; letter-spacing:0.05em; text-transform: uppercase;">Infraestructura y Mantenibilidad</p>
+      <div class="checklist">
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Version Control configurado — nunca trabajo directo en Live</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Naming conventions aplicadas en toda la app</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Alertas de workload configuradas antes de alcanzar el límite</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Analytics configurado (Mixpanel, Segment, o Google Analytics)</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Documentación básica del modelo de datos compartida con el equipo</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Backup automático habilitado y proceso de restore verificado</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div class="check-text">Plan de escalado definido si los WU mensuales se acercan al límite del plan</div>
+          <span class="check-priority prio-med">MED</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      <span>Bubble.io — Guía de Arquitectura y Mejores Prácticas</span>
+      <span>Versión 2025 · Basado en el Bubble Manual oficial</span>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+</div><!-- /layout -->
+
+<script>
+const sectionMap = {
+  prep: { id: 'sec-prep', label: 'Preparación pre-proyecto' },
+  naming: { id: 'sec-naming', label: 'Naming Conventions' },
+  architecture: { id: 'sec-architecture', label: 'Arquitectura Global' },
+  navigation: { id: 'sec-navigation', label: 'Centralizar Navegación' },
+  pages: { id: 'sec-pages', label: 'Páginas' },
+  reusables: { id: 'sec-reusables', label: 'Reusable Elements' },
+  database: { id: 'sec-database', label: 'Base de Datos' },
+  fields: { id: 'sec-fields', label: 'Tipos / Campos' },
+  privacy: { id: 'sec-privacy', label: 'Privacy Rules' },
+  states: { id: 'sec-states', label: 'Custom States' },
+  events: { id: 'sec-events', label: 'Custom Events' },
+  backend: { id: 'sec-backend', label: 'Backend Workflows' },
+  api: { id: 'sec-api', label: 'API Connector' },
+  plugins: { id: 'sec-plugins', label: 'Plugins' },
+  settings: { id: 'sec-settings', label: 'Configuraciones' },
+  performance: { id: 'sec-performance', label: 'Performance y Workload' },
+  limits: { id: 'sec-limits', label: 'Límites de Bubble' },
+  responsive: { id: 'sec-responsive', label: 'Responsive Design' },
+  testing: { id: 'sec-testing', label: 'Testing y Debugging' },
+  teamwork: { id: 'sec-teamwork', label: 'Trabajo en equipo' },
+  seo: { id: 'sec-seo', label: 'SEO y Meta Tags' },
+  errors: { id: 'sec-errors', label: 'Manejo de Errores' },
+  checklist: { id: 'sec-checklist', label: 'Pre-launch Checklist' }
+};
+
+function showSection(key) {
+  Object.values(sectionMap).forEach(s => {
+    const el = document.getElementById(s.id);
+    if (el) el.style.display = 'none';
+  });
+  const target = sectionMap[key];
+  if (target) {
+    const el = document.getElementById(target.id);
+    if (el) el.style.display = 'block';
+    document.getElementById('current-section-label').textContent = target.label;
+  }
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleStep(header) {
+  const step = header.parentElement;
+  step.classList.toggle('open');
+}
+
+function toggleCheck(item) {
+  item.classList.toggle('checked');
+  const box = item.querySelector('.check-box');
+  box.textContent = item.classList.contains('checked') ? '✓' : '';
+  updateProgress();
+}
+
+function updateProgress() {
+  const all = document.querySelectorAll('.check-item');
+  const checked = document.querySelectorAll('.check-item.checked');
+  const pct = all.length > 0 ? Math.round((checked.length / all.length) * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-count').textContent = checked.length + ' / ' + all.length + ' completados';
+}
+
+function filterNav(query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll('.nav-item').forEach(item => {
+    const text = item.textContent.toLowerCase();
+    item.style.display = text.includes(q) ? 'flex' : 'none';
+  });
+  document.querySelectorAll('.nav-group-label').forEach(label => {
+    label.style.display = q.length > 0 ? 'none' : '';
+  });
+}
+
+updateProgress();
+</script>
+</body>
+</html>

@@ -1,0 +1,692 @@
+{
+  "_meta": {
+    "descripcion": "Esquema del formato de archivo .bubble (exportación de aplicaciones Bubble.io). Es un JSON plano con claves de primer nivel que representan las secciones principales de la app.",
+    "version_analizada": "vennu-82386.bubble",
+    "notas": [
+      "Los IDs de elementos son strings cortos generados por Bubble (ej: 'bTIQO', 'AAW'). Sirven como claves de diccionario en lugar de arrays.",
+      "Las expresiones dinámicas (textos, condiciones, datos) se representan como objetos anidados con 'type', 'name' y 'next' (patrón encadenado tipo linked-list).",
+      "El campo 'said' en varios objetos es un valor base64 que referencia el app_id."
+    ]
+  },
+
+  "NIVEL_RAIZ": {
+    "_id": {
+      "tipo": "string",
+      "descripcion": "Identificador único de la aplicación Bubble. Coincide con el nombre del archivo."
+    },
+    "type": {
+      "tipo": "string",
+      "descripcion": "Tipo del objeto raíz. Siempre 'application' para archivos de app completa."
+    },
+    "app_version": {
+      "tipo": "string",
+      "descripcion": "Versión del entorno de la app. Valores posibles: 'test' (desarrollo) o 'live' (producción)."
+    },
+    "creation_date": {
+      "tipo": "integer (timestamp ms)",
+      "descripcion": "Fecha de creación de la app en milisegundos epoch."
+    },
+    "last_change": {
+      "tipo": "string (número)",
+      "descripcion": "Identificador del último cambio, usado internamente por Bubble para control de versiones."
+    },
+    "last_change_date": {
+      "tipo": "integer (timestamp ms)",
+      "descripcion": "Fecha del último cambio guardado, en milisegundos epoch."
+    },
+    "uid_counter": {
+      "tipo": "integer",
+      "descripcion": "Contador interno para la generación de UIDs únicos de elementos. Bubble lo incrementa al crear nuevos elementos."
+    },
+    "favicon": {
+      "tipo": "string (URL)",
+      "descripcion": "URL del ícono de la aplicación que aparece en el navegador."
+    },
+    "screenshot": {
+      "tipo": "object",
+      "descripcion": "Captura de pantalla de la app para vista previa en el editor de Bubble.",
+      "campos": {
+        "screenshot": "string (URL) — URL de la imagen de preview",
+        "last_update": "integer (timestamp ms) — Cuándo se tomó la última captura"
+      }
+    },
+    "hardcode_stored_expanded": {
+      "tipo": "boolean",
+      "descripcion": "Flag interno de Bubble que indica si la estructura del archivo se almacena en formato expandido (no comprimido)."
+    },
+    "closest_ancestor_snapshots": {
+      "tipo": "object",
+      "descripcion": "Snapshots del estado anterior de la app para control de versiones y rollback. Las claves son timestamps."
+    },
+    "pages": {
+      "tipo": "object (diccionario de páginas)",
+      "descripcion": "Todas las páginas de la aplicación. Clave = ID de página, Valor = objeto Page.",
+      "ref": "SECCION_PAGES"
+    },
+    "element_definitions": {
+      "tipo": "object (diccionario de componentes reutilizables)",
+      "descripcion": "Componentes reutilizables (Reusable Elements) definidos en la app. Se instancian en páginas con type='CustomElement'. Clave = ID, Valor = objeto ElementDefinition.",
+      "ref": "SECCION_ELEMENT_DEFINITIONS"
+    },
+    "styles": {
+      "tipo": "object (diccionario de estilos)",
+      "descripcion": "Estilos visuales globales reutilizables de la app (equivalentes a clases CSS). Se referencian en elementos mediante el campo 'style'. Clave = nombre del estilo, Valor = objeto Style.",
+      "ref": "SECCION_STYLES"
+    },
+    "user_types": {
+      "tipo": "object (diccionario de tipos de datos)",
+      "descripcion": "Tipos de datos personalizados del Data Model de Bubble (equivalentes a tablas en una BD). Clave = nombre del tipo, Valor = objeto UserType.",
+      "ref": "SECCION_USER_TYPES"
+    },
+    "option_sets": {
+      "tipo": "object (diccionario de option sets)",
+      "descripcion": "Conjuntos de opciones fijas predefinidas (equivalentes a enums). Se usan en campos de tipo 'option'. Clave = nombre del option set, Valor = objeto OptionSet.",
+      "ref": "SECCION_OPTION_SETS"
+    },
+    "settings": {
+      "tipo": "object",
+      "descripcion": "Configuración general de la aplicación, dividida en dos capas por sensibilidad de datos.",
+      "ref": "SECCION_SETTINGS"
+    },
+    "mobile_views": {
+      "tipo": "object (diccionario)",
+      "descripcion": "Vistas específicas para móvil definidas en la app. Clave = ID, Valor = objeto MobileView.",
+      "ref": "SECCION_MOBILE_VIEWS"
+    },
+    "_index": {
+      "tipo": "object",
+      "descripcion": "Índice interno generado por Bubble para acceso rápido a elementos, rutas y detección de problemas.",
+      "ref": "SECCION_INDEX"
+    },
+    "comments": {
+      "tipo": "object",
+      "descripcion": "Comentarios de colaboración agregados en el editor de Bubble, organizados por tipo de dato o elemento.",
+      "campos": {
+        "[tipo_dato]": "object con campo 'comments' que contiene los comentarios del tipo"
+      }
+    }
+  },
+
+  "SECCION_PAGES": {
+    "descripcion": "Cada página de la app. La clave es el ID interno de Bubble. Páginas especiales incluyen 'index' (home), '404' y 'reset_pw'.",
+    "estructura_page": {
+      "id": {
+        "tipo": "string",
+        "descripcion": "ID único de la página dentro de la app."
+      },
+      "type": {
+        "tipo": "string",
+        "descripcion": "Siempre 'Page' para páginas."
+      },
+      "name": {
+        "tipo": "string",
+        "descripcion": "Nombre de la página tal como aparece en la URL y en el editor de Bubble."
+      },
+      "properties": {
+        "tipo": "object",
+        "descripcion": "Propiedades visuales y de comportamiento de la página completa.",
+        "campos": {
+          "height": "integer — Altura inicial de la página en píxeles",
+          "width": "integer — Ancho base de la página",
+          "left": "integer — Margen izquierdo (generalmente 0)",
+          "top": "integer — Margen superior (generalmente 0)",
+          "title": "string — Título de la pestaña del navegador (puede contener expresiones dinámicas)",
+          "min_width_px": "integer — Ancho mínimo responsive en píxeles",
+          "min_height_px": "integer — Altura mínima en píxeles",
+          "preset_width": "string — Preset de ancho ('desktop', 'mobile', etc.)",
+          "default_width": "integer — Ancho por defecto al renderizar",
+          "new_responsive": "boolean — Si usa el nuevo motor responsive de Bubble",
+          "element_version": "integer — Versión del motor de elementos",
+          "backdrop_bgcolor": "string (rgba) — Color de fondo de la página",
+          "backdrop_background_image": "string (URL) — Imagen de fondo",
+          "backdrop_background_style": "string — Estilo del fondo ('bgcolor', 'image', 'none')",
+          "backdrop_background_size_cover": "boolean — Si la imagen de fondo cubre toda la página",
+          "repeat_background_horizontal": "boolean — Si el fondo se repite horizontalmente",
+          "repeat_background_vertical": "boolean — Si el fondo se repite verticalmente",
+          "container_layout": "string — Tipo de layout del contenedor ('column', 'row', 'fixed')",
+          "container_vert_alignment": "string — Alineación vertical de hijos",
+          "page_folder": "string — ID de la carpeta organizativa donde está la página"
+        }
+      },
+      "elements": {
+        "tipo": "object (diccionario de elementos)",
+        "descripcion": "Todos los elementos visuales de la página. Clave = ID del elemento, Valor = objeto Element. Los elementos pueden contener sub-elementos (anidamiento recursivo).",
+        "ref": "SECCION_ELEMENTS"
+      },
+      "workflows": {
+        "tipo": "object (diccionario de workflows)",
+        "descripcion": "Lógica de negocio y automatizaciones de la página. Cada workflow responde a un evento (clic, carga de página, etc.) y ejecuta una secuencia de acciones.",
+        "ref": "SECCION_WORKFLOWS"
+      }
+    }
+  },
+
+  "SECCION_ELEMENTS": {
+    "descripcion": "Un elemento es cualquier componente visual en una página o componente reutilizable. Se anidan recursivamente. Los tipos comunes son: Group, Text, Button, Input, Dropdown, RepeatingGroup, Popup, Icon, Image, DateInput, MultiLineInput, CustomElement, Link.",
+    "estructura_element": {
+      "id": {
+        "tipo": "string",
+        "descripcion": "ID único del elemento dentro de la app."
+      },
+      "type": {
+        "tipo": "string",
+        "descripcion": "Tipo de elemento de Bubble. Ejemplos: 'Group', 'Text', 'Button', 'Input', 'Dropdown', 'RepeatingGroup', 'Popup', 'Icon', 'Image', 'DateInput', 'MultiLineInput', 'CustomElement', 'Link'."
+      },
+      "default_name": {
+        "tipo": "string",
+        "descripcion": "Nombre por defecto asignado por Bubble al crear el elemento (ej: 'Group A', 'Button B')."
+      },
+      "name": {
+        "tipo": "string (opcional)",
+        "descripcion": "Nombre personalizado asignado por el desarrollador para identificar el elemento en el editor."
+      },
+      "current_parent": {
+        "tipo": "string (ID de elemento padre, opcional)",
+        "descripcion": "ID del elemento padre directo. Si está ausente, el padre es la página misma."
+      },
+      "style": {
+        "tipo": "string (nombre de estilo, opcional)",
+        "descripcion": "Referencia al nombre de un estilo global definido en 'styles'. Aplica propiedades visuales predefinidas al elemento."
+      },
+      "properties": {
+        "tipo": "object",
+        "descripcion": "Propiedades visuales, de layout y comportamiento del elemento. Varían según el 'type' del elemento.",
+        "campos_comunes": {
+          "height": "integer — Altura en píxeles",
+          "width": "integer — Ancho en píxeles",
+          "left": "number — Posición horizontal relativa al padre (modo fixed)",
+          "top": "number — Posición vertical relativa al padre (modo fixed)",
+          "zindex": "integer — Orden de apilamiento (z-index CSS)",
+          "order": "integer — Orden en layouts flex/column/row",
+          "is_visible": "boolean — Visibilidad inicial del elemento",
+          "fit_width": "boolean — Si el elemento se expande al ancho disponible",
+          "fit_height": "boolean — Si el elemento crece con su contenido",
+          "single_width": "boolean — Si tiene ancho fijo (no responsive)",
+          "single_height": "boolean — Si tiene alto fijo",
+          "min_width_css": "string (ej: '40px') — Ancho mínimo CSS",
+          "max_width_css": "string — Ancho máximo CSS",
+          "min_height_css": "string — Alto mínimo CSS",
+          "max_height_css": "string — Alto máximo CSS",
+          "min_width_px": "integer — Ancho mínimo alternativo en píxeles",
+          "max_width_px": "integer — Ancho máximo alternativo en píxeles",
+          "horiz_alignment": "string — Alineación horizontal ('flex-start', 'center', 'flex-end')",
+          "vert_alignment": "string — Alineación vertical ('flex-start', 'center', 'flex-end')",
+          "vertical_centering": "boolean — Si centra el contenido verticalmente",
+          "collapse_when_hidden": "boolean — Si el elemento colapsa y libera espacio cuando está oculto",
+          "padding_top": "integer — Relleno superior en píxeles",
+          "padding_bottom": "integer — Relleno inferior",
+          "padding_left": "integer — Relleno izquierdo",
+          "padding_right": "integer — Relleno derecho",
+          "margin_top": "integer — Margen superior",
+          "margin_bottom": "integer — Margen inferior",
+          "margin_left": "integer — Margen izquierdo",
+          "margin_right": "integer — Margen derecho",
+          "border_roundness": "integer — Radio de esquinas en píxeles",
+          "border_width": "integer — Grosor del borde",
+          "border_color": "string (rgba) — Color del borde",
+          "border_style": "string — Estilo del borde ('solid', 'dashed', 'none')",
+          "four_border_style": "boolean — Si los 4 bordes se configuran independientemente",
+          "border_color_bottom": "string (rgba) — Color del borde inferior (cuando four_border_style=true)",
+          "border_style_bottom": "string — Estilo del borde inferior",
+          "bgcolor": "string (rgba o var CSS) — Color de fondo",
+          "background_style": "string — Tipo de fondo ('bgcolor', 'image', 'none')",
+          "opacity": "integer (0-100) — Opacidad del elemento",
+          "font_size": "integer — Tamaño de fuente en píxeles",
+          "font_color": "string (rgba) — Color del texto",
+          "font_weight": "string — Peso de la fuente ('400', '500', '600', '700')",
+          "font_family": "string (nombre o var CSS) — Familia tipográfica",
+          "font_face": "string compuesto — Combinación 'familia:::peso' usada internamente",
+          "line_height": "number — Altura de línea (multiplicador)",
+          "letter_spacing": "number — Espaciado entre letras",
+          "container_layout": "string — Layout del contenedor ('column', 'row', 'fixed')",
+          "container_horiz_alignment": "string — Distribución horizontal de hijos ('space-between', 'flex-start', etc.)",
+          "use_gap": "boolean — Si usa gap entre hijos",
+          "row_gap": "integer — Espacio entre filas en layouts flex",
+          "column_gap": "integer — Espacio entre columnas en layouts flex",
+          "element_version": "integer — Versión interna del motor de renderizado del elemento"
+        },
+        "campos_por_tipo": {
+          "Text": {
+            "text": "TextExpression — Contenido del texto (puede ser estático o dinámico)",
+            "editor_preview_text": "string — Texto de vista previa en el editor de Bubble"
+          },
+          "Button": {
+            "text": "TextExpression — Etiqueta del botón",
+            "icon": "string — Nombre del ícono en formato 'librería tipo nombre' (ej: 'phosphor regular star')",
+            "icon_color": "string (rgba o var CSS) — Color del ícono",
+            "button_gap": "integer — Espacio entre ícono y texto del botón",
+            "button_disabled": "boolean — Si el botón está deshabilitado"
+          },
+          "Group": {
+            "data_source": "Expression — Fuente de datos para grupos con tipo definido",
+            "group_type": "string — Tipo de dato que gestiona el grupo (ej: 'custom.lead')"
+          },
+          "RepeatingGroup": {
+            "data_source": "Expression — Búsqueda o lista de datos a iterar",
+            "group_type": "string — Tipo de dato de cada celda",
+            "separator_color": "string (rgba) — Color de la línea separadora entre filas",
+            "separator_style": "string — Estilo del separador ('solid', 'dashed')",
+            "fixed_rows": "boolean — Si el número de filas es fijo",
+            "cell_min_height_css": "string — Alto mínimo de cada celda"
+          },
+          "Popup": {
+            "custom_states": "object — Estados personalizados del popup (ver PATRON_CUSTOM_STATES)"
+          },
+          "Input": {
+            "content": "Expression — Valor inicial o prellenado del input",
+            "placeholder": "TextExpression — Texto de placeholder",
+            "mandatory": "boolean — Si el campo es obligatorio para envío de formulario",
+            "input_type": "string — Tipo de input ('text', 'email', 'number', 'date_time', etc.)"
+          },
+          "DateInput": {
+            "content": "Expression — Fecha/hora inicial",
+            "mandatory": "boolean — Si es obligatorio",
+            "input_type": "string — Siempre 'date_time' para este tipo",
+            "time_format": "string — Formato de hora ('ampm' o '24h')",
+            "min_date": "Expression — Fecha mínima seleccionable",
+            "show_month_year_picker": "boolean — Si muestra selector de mes/año"
+          },
+          "MultiLineInput": {
+            "content": "TextExpression — Contenido inicial",
+            "placeholder": "TextExpression — Texto de placeholder"
+          },
+          "CustomElement": {
+            "custom_id": "string — ID del ElementDefinition que instancia",
+            "max_width": "integer — Ancho máximo en porcentaje",
+            "min_width": "integer — Ancho mínimo en porcentaje",
+            "floating_reference": "string — Punto de anclaje flotante ('top', 'bottom', etc.)",
+            "floating_reference_horizontal": "string — Anclaje horizontal ('left', 'right', 'none')"
+          },
+          "Icon": {
+            "icon": "string — Nombre del ícono (ej: 'feather clock')",
+            "icon_color": "string (rgba o var CSS) — Color del ícono"
+          }
+        }
+      },
+      "elements": {
+        "tipo": "object (diccionario, recursivo)",
+        "descripcion": "Sub-elementos hijos de este elemento. Misma estructura que el elemento padre. Solo presente en elementos contenedores (Group, Popup, RepeatingGroup)."
+      },
+      "states": {
+        "tipo": "object (diccionario de states condicionales)",
+        "descripcion": "Condicionales visuales: modifican propiedades del elemento cuando una condición es verdadera. Equivalente al panel 'Conditional' en el editor de Bubble.",
+        "estructura_state": {
+          "type": "string — Siempre 'State'",
+          "condition": "Expression — Condición que activa el state (ver PATRON_EXPRESSION)",
+          "properties": "object — Subset de propiedades a sobrescribir cuando la condición es true (mismas claves que el objeto 'properties' del elemento)"
+        }
+      },
+      "transitions": {
+        "tipo": "object (opcional)",
+        "descripcion": "Animaciones CSS al cambiar propiedades. Clave = nombre de propiedad, Valor = configuración de transición.",
+        "estructura": {
+          "[propiedad]": {
+            "fn": "string — Función de easing ('ease', 'linear', 'ease-in', etc.)",
+            "duration": "integer — Duración en milisegundos"
+          }
+        }
+      },
+      "custom_states": {
+        "tipo": "object (diccionario, en Popups y CustomDefinitions)",
+        "descripcion": "Variables de estado personalizadas del elemento, accesibles desde workflows y condiciones de otros elementos.",
+        "ref": "PATRON_CUSTOM_STATES"
+      }
+    }
+  },
+
+  "SECCION_WORKFLOWS": {
+    "descripcion": "Los workflows definen la lógica de negocio. Cada workflow tiene un trigger (evento que lo activa) y una lista ordenada de acciones a ejecutar.",
+    "estructura_workflow": {
+      "id": {
+        "tipo": "string",
+        "descripcion": "ID único del workflow."
+      },
+      "type": {
+        "tipo": "string",
+        "descripcion": "Tipo de trigger que activa el workflow. Ejemplos: 'ButtonClicked', 'CustomEvent', 'PageIsLoaded', 'PopupClosed', 'InputChanged', 'RepeatingGroupCellClicked'."
+      },
+      "properties": {
+        "tipo": "object",
+        "descripcion": "Configuración del trigger.",
+        "campos": {
+          "element_id": "string — ID del elemento que dispara el workflow (para ButtonClicked, PopupClosed, etc.)",
+          "event_name": "string — Nombre del evento personalizado (para CustomEvent)",
+          "wf_folder": "string — ID de la carpeta de workflows para organización en el editor",
+          "parameters": "object — Parámetros que recibe un CustomEvent (clave = índice, valor = definición de parámetro)",
+          "event_color": "string — Color visual del evento en el editor ('cyan', 'grey', etc.)",
+          "condition": "Expression — Condición extra que debe cumplirse para que el workflow se ejecute"
+        }
+      },
+      "actions": {
+        "tipo": "object (diccionario ordenado)",
+        "descripcion": "Acciones a ejecutar en orden. La clave es el índice numérico como string ('0', '1', '2', ...).",
+        "estructura_action": {
+          "id": "string — ID único de la acción",
+          "type": "string — Tipo de acción. Ejemplos: 'NewThing', 'ChangeThing', 'DeleteThing', 'ShowElement', 'HideElement', 'SetCustomState', 'TriggerCustomEvent', 'TriggerCustomEventFromReusable', 'ResetInputs', 'NavigateTo', 'LogInUser', 'SignUpUser'",
+          "name": "string (opcional) — Nombre descriptivo para la acción en el editor",
+          "properties": {
+            "descripcion": "Varía según el tipo de acción.",
+            "campos_comunes": {
+              "element_id": "string — Elemento sobre el que actúa (ShowElement, HideElement, SetCustomState, etc.)",
+              "condition": "Expression — Condición para ejecutar solo si es verdadera",
+              "thing_type": "string — Tipo de dato a crear/modificar (para NewThing: ej. 'custom.visita')",
+              "initial_values": "object — Valores iniciales al crear un registro (NewThing). Clave = índice, valor = {key, value, action}",
+              "changes": "object — Campos a modificar en un registro existente (ChangeThing). Misma estructura que initial_values",
+              "to_change": "Expression — El registro específico a modificar (ChangeThing)",
+              "to_delete": "Expression — El registro a eliminar (DeleteThing)",
+              "custom_state": "string — ID del custom state a modificar (SetCustomState)",
+              "value": "Expression o literal — Valor a asignar al custom state",
+              "custom_states_values": "object — Múltiples custom states a cambiar en una sola acción",
+              "custom_event": "string — ID del CustomEvent a disparar (TriggerCustomEvent)",
+              "arguments": "object — Argumentos pasados al CustomEvent. Clave = índice, valor = {param_id, arg_value}"
+            }
+          }
+        }
+      }
+    }
+  },
+
+  "SECCION_ELEMENT_DEFINITIONS": {
+    "descripcion": "Componentes reutilizables (Reusable Elements) de Bubble. Son como componentes de React: se definen una vez y se instancian múltiples veces en distintas páginas. Tienen su propia estructura de elementos, workflows y custom states internos.",
+    "estructura": {
+      "id": "string — ID único del componente",
+      "type": "string — Siempre 'CustomDefinition'",
+      "name": "string — Nombre del componente reutilizable",
+      "properties": "object — Propiedades visuales y de layout del contenedor raíz del componente",
+      "elements": "object — Árbol de elementos internos del componente (misma estructura que en páginas)",
+      "workflows": "object — Workflows internos del componente (misma estructura que en páginas)",
+      "parameters": {
+        "descripcion": "Parámetros de entrada que el componente acepta cuando se instancia.",
+        "estructura": {
+          "[indice]": {
+            "param_id": "string — ID interno del parámetro",
+            "param_name": "string — Nombre del parámetro (visible en el editor)",
+            "btype_id": "string — Tipo de dato del parámetro (ej: 'custom.lead', 'text', 'boolean')",
+            "is_list": "boolean — Si el parámetro es una lista",
+            "optional": "boolean — Si el parámetro es opcional",
+            "editor_type": "string — Cómo se editará en el editor ('DynamicValue', etc.)"
+          }
+        }
+      },
+      "custom_states": "object — Variables de estado internas del componente (ver PATRON_CUSTOM_STATES)"
+    }
+  },
+
+  "SECCION_STYLES": {
+    "descripcion": "Estilos globales reutilizables (equivalentes a clases CSS). Se referencian en elementos mediante el campo 'style'. El nombre del estilo sigue el patrón 'TipoElemento_nombre_estilo_'.",
+    "estructura_style": {
+      "id": "string — Nombre del estilo (mismo que la clave del diccionario)",
+      "type": "string — Tipo de elemento al que aplica (ej: 'Group', 'Button', 'Text', 'Alert', 'Popup')",
+      "display": "string — Nombre legible del estilo para el editor",
+      "properties": "object — Propiedades CSS que define el estilo. Mismas claves que 'properties' de un elemento. Pueden usar variables CSS (ej: 'var(--color_primary_default)')"
+    }
+  },
+
+  "SECCION_USER_TYPES": {
+    "descripcion": "El Data Model de Bubble: tipos de datos personalizados equivalentes a tablas de base de datos. Cada tipo tiene un conjunto de campos con su tipo de dato.",
+    "estructura_user_type": {
+      "display": "string — Nombre legible del tipo de dato",
+      "fields": {
+        "tipo": "object (diccionario de campos)",
+        "descripcion": "Los campos del tipo de dato. Clave = nombre del campo, Valor = definición del campo.",
+        "estructura_field": {
+          "display": "string — Nombre del campo tal como aparece en el editor",
+          "value": "string — Tipo de dato del campo. Valores posibles: 'text', 'number', 'boolean', 'date', 'image', 'file', 'geographic_address', 'list', 'custom.[nombre_tipo]' (referencia a otro tipo personalizado), 'option.[nombre_option_set]' (referencia a un option set)"
+        }
+      }
+    }
+  },
+
+  "SECCION_OPTION_SETS": {
+    "descripcion": "Conjuntos de opciones fijas y predefinidas (equivalentes a enums o listas de valores constantes). Útiles para campos con valores acotados como estatus, categorías, etc.",
+    "estructura_option_set": {
+      "display": "string — Nombre legible del option set",
+      "creation_source": "string — Cómo fue creado ('manual', etc.)",
+      "values": {
+        "tipo": "object (diccionario de opciones)",
+        "descripcion": "Las opciones individuales del set. Clave = ID interno, Valor = definición de opción.",
+        "estructura_option": {
+          "display": "string — Etiqueta visible de la opción (usada en el UI)",
+          "db_value": "string — Valor interno almacenado en la base de datos",
+          "sort_factor": "integer — Orden de aparición en listas desplegables"
+        }
+      }
+    }
+  },
+
+  "SECCION_SETTINGS": {
+    "descripcion": "Configuración de la aplicación dividida en dos capas: 'secure' para datos sensibles (solo accesibles en servidor) y 'client_safe' para configuración visible en frontend.",
+    "secure": {
+      "descripcion": "Configuración sensible (API keys, credenciales). Solo accesible server-side.",
+      "campos": {
+        "general_keys": "object — API keys de servicios externos",
+        "sendgrid_key": "string — API key de SendGrid para email",
+        "use_algolia_integration": "boolean — Si está activada la integración con Algolia"
+      }
+    },
+    "client_safe": {
+      "descripcion": "Configuración accesible en el frontend. Controla el comportamiento y apariencia global de la app.",
+      "campos": {
+        "project": "object — Información del proyecto (nombre, descripción)",
+        "app_language": "string — Idioma principal de la app (ej: 'en', 'es')",
+        "app_topdomain": "string — Dominio principal de la app",
+        "bubble_version": "string — Versión del motor de Bubble utilizada",
+        "style_version": "integer — Versión del sistema de estilos",
+        "color_tokens": {
+          "tipo": "object (diccionario)",
+          "descripcion": "Tokens de color del Design System. Clave = nombre del token, Valor = {default: 'rgba(...)'}. Se referencian en propiedades como 'var(--color_[token_id]_default)'."
+        },
+        "font_tokens": {
+          "tipo": "object (diccionario)",
+          "descripcion": "Tokens de tipografía. Clave = nombre del token, Valor = nombre de la fuente (string). Referenciados como 'var(--font_[nombre])'."
+        },
+        "color_swatches": "array — Paleta de colores rápidos disponibles en el editor",
+        "default_styles": "object — Estilos por defecto para cada tipo de elemento",
+        "default_icon_set": "string — Librería de íconos por defecto ('feather', 'phosphor', etc.)",
+        "page_folders": "object — Carpetas organizativas de páginas. Clave = ID, Valor = nombre de carpeta",
+        "app_rights": "object — Permisos y roles de la aplicación",
+        "feature_flags": "object — Flags de características experimentales de Bubble habilitadas",
+        "allow_iframe": "boolean — Si la app puede embeberse en iframes",
+        "exposes_wf_api": "boolean — Si la app expone una API de workflows",
+        "expose_text_tags": "boolean — Si se exponen etiquetas de texto para traducción",
+        "hide_swagger_api": "boolean — Si se oculta la documentación Swagger de la API",
+        "have_pw_policy": "boolean — Si hay política de contraseñas configurada",
+        "pw_length": "integer — Longitud mínima de contraseñas",
+        "spinner_color": "string (rgba) — Color del spinner de carga global",
+        "status_bar_color": "string — Color de la barra de estado en móvil",
+        "sitemap_pages": "array — Páginas incluidas en el sitemap SEO",
+        "plugins": "object — Plugins de Bubble instalados en la app",
+        "apiconnector2": "object — Configuración de las conexiones API externas",
+        "comments_viewers": "array — Usuarios con permiso de ver comentarios",
+        "first_times": "object — Flags de onboarding del editor (qué tutoriales se han visto)",
+        "advanced_features": "object — Características avanzadas habilitadas"
+      }
+    }
+  },
+
+  "SECCION_MOBILE_VIEWS": {
+    "descripcion": "Vistas específicas para dispositivos móviles. Tienen su propia estructura similar a una página.",
+    "estructura": {
+      "id": "string — ID único",
+      "type": "string — Tipo de vista",
+      "default_name": "string — Nombre por defecto",
+      "name": "string — Nombre personalizado",
+      "is_mobile_view": "boolean — Siempre true. Identifica que es una vista móvil.",
+      "properties": "object — Propiedades visuales de la vista móvil"
+    }
+  },
+
+  "SECCION_INDEX": {
+    "descripcion": "Índice interno generado y mantenido por Bubble para optimizar la navegación del editor y detectar problemas de configuración.",
+    "campos": {
+      "id_to_path": {
+        "tipo": "object",
+        "descripcion": "Mapa de ID de elemento a su ruta completa dentro del árbol JSON. Permite localizar cualquier elemento rápidamente. Clave = ID, Valor = path en notación de punto."
+      },
+      "issues_list": {
+        "tipo": "object",
+        "descripcion": "Lista de problemas o advertencias detectados en la app. Clave = ID del elemento con problema, Valor = descripción del problema. Útil para debugging."
+      },
+      "issues_sub": {
+        "tipo": "object",
+        "descripcion": "Subíndice de problemas agrupados por elemento padre. Permite saber qué páginas o componentes contienen elementos con issues."
+      },
+      "page_name_to_id": {
+        "tipo": "object",
+        "descripcion": "Mapa de nombre de página a su ID. Clave = nombre (ej: 'index'), Valor = ID interno."
+      },
+      "page_name_to_path": {
+        "tipo": "object",
+        "descripcion": "Mapa de nombre de página a su ruta en el JSON. Similar a id_to_path pero para páginas."
+      },
+      "custom_name_to_id": {
+        "tipo": "object",
+        "descripcion": "Mapa de nombres personalizados de elementos (asignados por el desarrollador) a sus IDs internos."
+      }
+    }
+  },
+
+  "PATRONES_TRANSVERSALES": {
+
+    "PATRON_EXPRESSION": {
+      "descripcion": "Las expresiones dinámicas en Bubble se representan como objetos encadenados tipo linked-list. Cada nodo tiene 'type', 'name'/'properties', y opcionalmente 'next' (siguiente operación en la cadena). Se leen de adentro hacia afuera.",
+      "tipos_de_nodo": {
+        "GetElement": {
+          "descripcion": "Obtiene el valor de una propiedad o estado de un elemento específico.",
+          "campos": {
+            "type": "'GetElement'",
+            "properties.element_id": "ID del elemento del que se obtiene el valor",
+            "next": "Mensaje/propiedad específica a obtener del elemento"
+          }
+        },
+        "Search": {
+          "descripcion": "Realiza una búsqueda en la base de datos de Bubble.",
+          "campos": {
+            "type": "'Search'",
+            "properties.type_to_find": "Tipo de dato a buscar (ej: 'custom.lead')",
+            "properties.constraints": "Filtros de la búsqueda. Clave = índice, valor = {key, value, constraint_type}",
+            "properties.sort_field": "Campo por el que ordenar los resultados",
+            "properties.descending": "boolean — Orden descendente",
+            "properties.ignore_empty_constraints": "boolean — Si ignora constraints con valor vacío"
+          }
+        },
+        "ElementParent": {
+          "descripcion": "Referencia al dato del elemento padre (usado dentro de RepeatingGroups para acceder al item actual de la celda).",
+          "campos": {
+            "type": "'ElementParent'"
+          }
+        },
+        "PageData": {
+          "descripcion": "Datos globales de la página actual.",
+          "campos": {
+            "type": "'PageData'",
+            "properties.name": "Nombre del dato de página (ej: 'Current Date/Time', 'Current Page Width', 'Current User')"
+          }
+        },
+        "CurrentWorkflowItem": {
+          "descripcion": "Referencia a un parámetro del workflow o evento actual en ejecución.",
+          "campos": {
+            "type": "'CurrentWorkflowItem'",
+            "properties.param_id": "ID del parámetro",
+            "properties.event_id": "ID del evento/workflow que tiene el parámetro"
+          }
+        },
+        "PreviousStep": {
+          "descripcion": "Referencia al resultado de una acción anterior dentro del mismo workflow.",
+          "campos": {
+            "type": "'PreviousStep'",
+            "properties.action_id": "ID de la acción anterior cuyo resultado se referencia"
+          }
+        },
+        "GetParamFromUrl": {
+          "descripcion": "Obtiene un parámetro de la URL actual.",
+          "campos": {
+            "type": "'GetParamFromUrl'",
+            "properties.parameter_name": "TextExpression con el nombre del parámetro de URL"
+          }
+        },
+        "OneOptionValue": {
+          "descripcion": "Referencia a un valor específico de un Option Set.",
+          "campos": {
+            "type": "'OneOptionValue'",
+            "properties.option_set": "Identificador del Option Set (ej: 'option.os_estatuslead')",
+            "properties.option_value": "db_value de la opción específica"
+          }
+        },
+        "ArbitraryText": {
+          "descripcion": "Texto construido dinámicamente, combinando texto estático y expresiones.",
+          "campos": {
+            "type": "'ArbitraryText'",
+            "properties.arbitrary_text": "TextExpression con las partes del texto"
+          }
+        },
+        "Breakpoint": {
+          "descripcion": "Referencia a un breakpoint responsive para condiciones.",
+          "campos": {
+            "type": "'Breakpoint'",
+            "properties.breakpoint_id": "ID del breakpoint (ej: 'built-in-mobile')"
+          }
+        },
+        "Message": {
+          "descripcion": "Operación o método aplicado al nodo anterior en la cadena. Es el mecanismo de encadenamiento.",
+          "campos": {
+            "type": "'Message'",
+            "name": "Nombre de la operación. Ejemplos: 'equals', 'not_equals', 'is_empty', 'is_true', 'is_false', 'count', 'first_element', 'format_date', 'display', 'and_', 'or_', 'less_than', 'is_hovered', 'isnt_clickable', 'get_data', 'param_[paramId]', 'custom.[stateName]', '[fieldName]_[type]'",
+            "args": "Argumento adicional para la operación (ej: valor a comparar)",
+            "is_slidable": "boolean — Si la operación puede generar listas (para operaciones que pueden devolver múltiples valores)",
+            "next": "Siguiente operación en la cadena"
+          }
+        },
+        "OptionValue": {
+          "descripcion": "Obtiene el valor de display de una opción de un Option Set.",
+          "campos": {
+            "type": "'OptionValue'",
+            "properties.option_set": "Identificador del Option Set",
+            "properties.option_value": "db_value de la opción"
+          }
+        },
+        "Empty": {
+          "descripcion": "Valor vacío/nulo. Se usa para indicar que no hay valor.",
+          "campos": {
+            "type": "'Empty'"
+          }
+        }
+      }
+    },
+
+    "PATRON_TEXT_EXPRESSION": {
+      "descripcion": "Representa contenido de texto que puede mezclar partes estáticas y dinámicas. Se usa en propiedades como 'text', 'placeholder', 'content' de elementos de texto.",
+      "estructura": {
+        "type": "'TextExpression'",
+        "entries": {
+          "tipo": "object",
+          "descripcion": "Partes del texto ordenadas por índice numérico (como string). Cada entrada puede ser un string estático o una Expression dinámica.",
+          "ejemplo": {
+            "0": "Texto estático como string",
+            "1": "{ ...Expression dinámica... }",
+            "2": " más texto estático"
+          }
+        }
+      }
+    },
+
+    "PATRON_CUSTOM_STATES": {
+      "descripcion": "Variables de estado personalizadas de un elemento (Popup o ComponenteReutilizable). Permiten guardar datos temporales en el frontend sin tocar la BD. Se leen y escriben desde workflows y condiciones.",
+      "estructura_por_estado": {
+        "display": "string — Nombre legible del estado en el editor",
+        "value": "string — Tipo de dato del estado ('text', 'boolean', 'number', 'date', 'custom.[tipo]')",
+        "rank": "integer — Orden de aparición en el editor",
+        "default_val": "any (opcional) — Valor por defecto al inicializar",
+        "make_static": "boolean — Si el valor persiste aunque el elemento se oculte y muestre"
+      }
+    },
+
+    "PATRON_IDS": {
+      "descripcion": "Los IDs en Bubble son strings alfanuméricos cortos generados automáticamente (ej: 'bTIQO', 'AAW', 'bTGMA0'). Se usan como claves de diccionario en lugar de índices de array, lo que permite referencia directa O(1) a cualquier elemento. Los IDs son únicos globalmente en la app."
+    },
+
+    "PATRON_FIELD_NAMING": {
+      "descripcion": "Las claves de constraints y referencias a campos de tipos de dato siguen el patrón '[nombre_campo]_[tipo_dato]_[nombre_tipo]'. Ejemplo: 'lead_id_custom_lead' = campo 'lead_id' de tipo 'custom.lead'. Esto permite identificar el tipo esperado del campo sin consultar el Data Model."
+    }
+  }
+}
